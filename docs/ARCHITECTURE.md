@@ -47,7 +47,7 @@ Errors always look like `{"error": {"code", "message"}}`:
 | Code | HTTP | Meaning |
 | --- | --- | --- |
 | invalid_request | 422 | Bad input. The input is never echoed |
-| too_large | 413 | Body over 6 MB |
+| too_large | 413 | Body over 384 KB, or 6 MB on the image endpoints |
 | invalid_key | 400 | Provider refused the visitor's key |
 | model_not_found | 404 | Provider does not know the model |
 | unsupported | 400 | Model cannot do this |
@@ -110,7 +110,7 @@ Without the first two, scanning and testing still work and the judge reports its
 Same-origin only, no CORS. Content Security Policy with script hashes, no framing, no referrer. Constant-time code comparison. Generic validation errors. HTTP client logging reduced so keys never appear. Provider error text is mapped to our own messages, never passed through.
 
 ## Capacity
-Work is mostly waiting on providers, so one small instance suits 60 users. Images are the memory risk (6 MB bodies on a small free instance); Phase 4 tests this. Upgrade path: a paid Render instance, no code change. More than one instance would need shared rate limits.
+Work is mostly waiting on providers, so one small instance suits 60 users. Images are the memory risk, so only 4 image requests run at once (2 per visitor); the rest wait up to 30 seconds. See TEST_REPORT.md. Upgrade path: a paid Render instance, no code change. More than one instance would need shared rate limits.
 Free Render services sleep after about 15 idle minutes, so the first visitor waits about a minute.
 
 ## Known risks

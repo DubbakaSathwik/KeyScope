@@ -1,15 +1,15 @@
 # Project state
 
 - **Project:** Keyscope
-- **Current phase:** 3 built and tested with a stand-in; **live test T-304 is blocked** until two keys are saved
+- **Current phase:** 4 built and tested in the workspace. **Still open:** live test T-304 (needs keys) and the first GitHub run (needs push access)
 - **Selections:** one Render service; no database, login or stored files; manual deploy (see DECISIONS.md)
-- **Completed:** T-001, T-101 to T-108, T-201 to T-206; T-301 to T-303
-- **Not started:** T-304, then T-401 onward
-- **Tests:** backend 120 passed, 98% coverage. Front end 30 passed. Browser 26 passed (13 journeys, 2 sizes). Real provider success not yet tested (needs keys)
+- **Completed:** T-001, T-101 to T-108, T-201 to T-206; T-301 to T-303, T-401, T-403 to T-405; T-402 written but not yet run on GitHub
+- **Not started:** T-304
+- **Tests:** see TEST_REPORT.md. Real provider success not yet tested
 - **CI on GitHub:** not yet run
 - **Migrations:** not applicable
-- **Next action:** T-304 as soon as the keys are saved
-- **Last verified checkpoint:** Phase 3 stand-in journeys, 2026-12-22
+- **Next action:** push, watch CI, then T-304 as soon as the keys are saved
+- **Last verified checkpoint:** Phase 4 browser tests against the Docker image, 2026-12-22
 
 ## Blockers and needs
 | Need | For | Owner action |

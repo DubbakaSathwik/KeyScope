@@ -1,0 +1,3 @@
+# Two made-up keys that the tests use to prove keys never reach the logs.
+2cd83ab7f52db7287b36964acad4dbb8ecd45d18:backend/tests/conftest.py:generic-api-key:14
+2cd83ab7f52db7287b36964acad4dbb8ecd45d18:backend/tests/conftest.py:generic-api-key:15

@@ -1,13 +1,15 @@
-"""Rate limits, request size limit, security headers and safe request logging."""
+"""Rate limits, request size limits, security headers and safe request logging."""
 
+import asyncio
 import base64
 import hashlib
 import hmac
 import logging
 import re
 import time
-from collections import deque
-from collections.abc import Callable
+from collections import Counter, deque
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Request
@@ -18,7 +20,10 @@ from .errors import AppError
 
 log = logging.getLogger("keyscope")
 
-MAX_BODY = 6 * 1024 * 1024
+MAX_BODY = 384 * 1024
+MAX_IMAGE_BODY = 6 * 1024 * 1024
+BODY_TIMEOUT = 60.0
+IMAGE_PATHS = {"/api/v1/test/vision", "/api/v1/test/image"}
 WINDOW = 60.0
 
 
@@ -70,6 +75,41 @@ class Limits:
         self.owner_key = RateLimiter(10)
         self.owner_key_total = RateLimiter(30)
         self.wrong_code = RateLimiter(5)
+
+
+class ImageSlots:
+    """Images are held in memory while a provider works, so only a few may run at once.
+
+    The rest wait before their upload is read. Without this, many large photos at the
+    same moment exhaust a small server's memory and stop it for everyone.
+    """
+
+    def __init__(self, total: int = 4, per_visitor: int = 2, wait: float = 30) -> None:
+        self.free = asyncio.Semaphore(total)
+        self.per_visitor = per_visitor
+        self.wait = wait
+        self.visitors: Counter[str] = Counter()
+
+    @asynccontextmanager
+    async def hold(self, visitor: str) -> AsyncIterator[None]:
+        if self.visitors[visitor] >= self.per_visitor:
+            raise AppError("rate_limited", "Your last images are still running. Wait for them.")
+        self.visitors[visitor] += 1
+        try:
+            try:
+                await asyncio.wait_for(self.free.acquire(), self.wait)
+            except TimeoutError:
+                raise AppError(
+                    "rate_limited", "Many images are running. Try again in a minute."
+                ) from None
+            try:
+                yield
+            finally:
+                self.free.release()
+        finally:
+            self.visitors[visitor] -= 1
+            if not self.visitors[visitor]:
+                del self.visitors[visitor]
 
 
 def visitor_address(scope: Scope, trusted_header: str) -> str:
@@ -146,6 +186,8 @@ class ProtectionMiddleware:
         self.policy = policy
         self.production = production
         self.known_paths = known_paths
+        self.images = ImageSlots()
+        self.warned = False
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -165,8 +207,15 @@ class ProtectionMiddleware:
 
         try:
             if is_api:
-                self.limits.api.check(visitor_address(scope, self.trusted_header))
-                receive = await self._read_body(scope, receive)
+                visitor = visitor_address(scope, self.trusted_header)
+                self._warn_if_untrusted(scope)
+                self.limits.api.check(visitor)
+                if path in IMAGE_PATHS:
+                    async with self.images.hold(visitor):
+                        receive = await self._read_body(scope, receive, MAX_IMAGE_BODY)
+                        await self.app(scope, receive, send_with_headers)
+                    return
+                receive = await self._read_body(scope, receive, MAX_BODY)
             await self.app(scope, receive, send_with_headers)
         except AppError as error:
             await error.response()(scope, receive, send_with_headers)
@@ -182,28 +231,41 @@ class ProtectionMiddleware:
                 shown = path if path in self.known_paths else "(unknown path)"
                 log.info("%s %s %s %sms", scope["method"], shown, status, elapsed)
 
-    async def _read_body(self, scope: Scope, receive: Receive) -> Receive:
+    def _warn_if_untrusted(self, scope: Scope) -> None:
+        """Without the header every visitor shares one address, and so one set of limits."""
+        if (
+            self.trusted_header
+            and not self.warned
+            and self.trusted_header not in Headers(scope=scope)
+        ):
+            self.warned = True
+            log.warning("TRUSTED_IP_HEADER is set but a request came without it")
+
+    async def _read_body(self, scope: Scope, receive: Receive, limit: int) -> Receive:
         length = Headers(scope=scope).get("content-length", "")
-        if length.isdigit() and int(length) > MAX_BODY:
+        if length.isdigit() and int(length) > limit:
             raise AppError("too_large")
         body = bytearray()
         more = True
-        while more:
-            message = await receive()
-            if message["type"] == "http.disconnect":
-                break
-            body += message.get("body", b"")
-            if len(body) > MAX_BODY:
-                raise AppError("too_large")
-            more = message.get("more_body", False)
-        sent = False
+        try:
+            async with asyncio.timeout(BODY_TIMEOUT):
+                while more:
+                    message = await receive()
+                    if message["type"] == "http.disconnect":
+                        break
+                    body += message.get("body", b"")
+                    if len(body) > limit:
+                        raise AppError("too_large")
+                    more = message.get("more_body", False)
+        except TimeoutError:
+            raise AppError("invalid_request", "The upload took too long. Try again.") from None
+        whole: list[bytes] = [bytes(body)]
+        del body
 
         async def replay() -> Message:
-            nonlocal sent
-            if sent:
+            if not whole:
                 return await receive()
-            sent = True
-            return {"type": "http.request", "body": bytes(body), "more_body": False}
+            return {"type": "http.request", "body": whole.pop(), "more_body": False}
 
         return replay
 

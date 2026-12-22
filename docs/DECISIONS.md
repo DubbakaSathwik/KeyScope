@@ -39,6 +39,9 @@ Newest wins. Owner decisions override the original product document and master p
 | D-20 | The third mobile tab is "Create" (image generation) instead of PDF | PDF is coming later; image generation works now |
 | D-21 | The scan bar shows time passing, not steps | The server sends one reply at the end, so step messages would be invented |
 | D-22 | API types are generated from the back end (`npm run types:api`) | Keeps both sides in step |
+| D-23 | Image requests queue: 4 at once, 2 per visitor | 60 large photos at once stopped a 512 MB server |
+| D-24 | `cf-connecting-ip` carries the visitor address on Render | Expected from Render's Cloudflare edge, **not confirmed**. `scripts/check_live.py` tests it after deploying |
+| D-25 | CodeQL instead of Semgrep, weekly | Built into GitHub and free while the repository is public |
 
 ## Assumptions
 - The access code is long (at least 12 characters) and the owner changes it if it leaks.

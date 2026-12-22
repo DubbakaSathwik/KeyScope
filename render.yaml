@@ -1,0 +1,22 @@
+# Render Blueprint: one web service for the website and the API.
+# Render asks for the "sync: false" values. Never write them here.
+services:
+  - type: web
+    name: keyscope
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    autoDeployTrigger: "off" # The owner presses Deploy.
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: TRUSTED_IP_HEADER
+        value: cf-connecting-ip
+      - key: JUDGE_MODEL
+        value: nvidia/nemotron-3-ultra-550b-a55b
+      - key: HELPER_MODEL
+        value: nvidia/nemotron-3-ultra-550b-a55b
+      - key: NVIDIA_API_KEY
+        sync: false
+      - key: ACCESS_CODE
+        sync: false

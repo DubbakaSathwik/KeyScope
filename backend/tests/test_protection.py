@@ -90,7 +90,8 @@ def test_broken_json_and_plain_text(client: TestClient, fake: FakeProviders) -> 
 
 def test_body_limit(client: TestClient) -> None:
     big = b"x" * (6 * 1024 * 1024 + 1)
-    assert code_of(client.post("/api/v1/scan", content=big)) == "too_large"
+    for path in ("scan", "test/vision"):
+        assert code_of(client.post(f"/api/v1/{path}", content=big)) == "too_large"
 
     def pieces() -> Iterator[bytes]:
         for _ in range(7):

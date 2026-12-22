@@ -4,6 +4,20 @@ const PORT = 8100;
 const STAND_IN = 9009;
 const provider = `http://127.0.0.1:${STAND_IN}`;
 
+const settings = {
+  NVIDIA_API_KEY: "nvapi-owner-test",
+  ACCESS_CODE: "friends-only-code",
+  TRUSTED_IP_HEADER: "x-visitor",
+  GEMINI_BASE_URL: `${provider}/gemini`,
+  NVIDIA_CHAT_BASE_URL: `${provider}/nvidia`,
+  NVIDIA_IMAGE_BASE_URL: `${provider}/nvidia/image`,
+};
+
+/* E2E_IMAGE tests a built Docker image (Linux only, because it shares the host's network). */
+const image = process.env.E2E_IMAGE;
+const options = Object.entries(settings).map(([name, value]) => `-e ${name}=${value}`);
+const container = `docker run --rm --init --network host --memory 512m -e PORT=${PORT} ${options.join(" ")} ${image}`;
+
 /* The built site, served by the real back end. Only the providers are pretend.
    Run `npm run build` first. */
 export default defineConfig({
@@ -31,17 +45,12 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: `uv run uvicorn app.main:create_app --factory --port ${PORT} --no-access-log`,
+      command: image
+        ? container
+        : `uv run uvicorn app.main:create_app --factory --port ${PORT} --no-access-log`,
       cwd: "../backend",
-      env: {
-        STATIC_DIR: "../frontend/out",
-        NVIDIA_API_KEY: "nvapi-owner-test",
-        ACCESS_CODE: "friends-only-code",
-        TRUSTED_IP_HEADER: "x-visitor",
-        GEMINI_BASE_URL: `${provider}/gemini`,
-        NVIDIA_CHAT_BASE_URL: `${provider}/nvidia`,
-        NVIDIA_IMAGE_BASE_URL: `${provider}/nvidia/image`,
-      },
+      env: { STATIC_DIR: "../frontend/out", ...settings },
+      gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },
       url: `http://127.0.0.1:${PORT}/health`,
       reuseExistingServer: false,
     },

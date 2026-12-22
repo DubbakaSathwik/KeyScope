@@ -1,0 +1,14 @@
+# Allow only what the image needs.
+*
+!backend/app
+!backend/pyproject.toml
+!backend/uv.lock
+!frontend
+frontend/node_modules
+frontend/.next
+frontend/out
+frontend/test-results
+frontend/playwright-report
+**/__pycache__
+**/.env*
+**/*.tsbuildinfo
