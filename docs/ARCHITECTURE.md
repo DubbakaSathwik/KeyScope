@@ -74,6 +74,8 @@ Gemini's Model resource has no input or output types (checked in the live v1beta
 
 Provider detection: `nvapi-` is NVIDIA; `AIza` and `AQ.` are Gemini; anything else asks the visitor to choose.
 
+If the visitor cancels or leaves, the server stops the provider call too, so no further checks run on their key. A request the provider has already received may still be billed.
+
 ## Limits per minute
 Scan 6, tests 20, judge plus helper 10, wrong codes 5, all API calls 60, per visitor. Judge plus helper also has a cap of 30 across all visitors, so a faked address cannot drain the owner's key. The visitor address comes from one configured trusted header.
 Timeouts: scan probe 20 s, text 60 s, image 120 s.
@@ -114,7 +116,7 @@ Free Render services sleep after about 15 idle minutes, so the first visitor wai
 ## Known risks
 | Risk | Plan |
 | --- | --- |
-| NVIDIA image request and reply format known only from search summaries | Test with a real key in Phase 3 |
+| NVIDIA image reply format known only from search summaries | Address and bad-key (403), unknown (404) and retired (410) replies seen live. FLUX.1 dev and schnell ended 2026-12-06; `black-forest-labs/flux.2-klein-4b` and `stabilityai/stable-diffusion-3-medium` answered on 2026-12-22. A success needs a real key |
 | NVIDIA error codes partly confirmed | Seen live: bad key 403, unknown model 404 (plain text), retired model 410 even with a bad key, so treat 410 as model_not_found with a "retired" message. Paid-plan and quota codes still need Phase 3 |
 | Default judge model may be retired | `meta/llama-3.3-70b-instruct` was retired 2026-08-26. Start with `nvidia/nemotron-3-ultra-550b-a55b` (listed 2026-12-22, not yet run with a real key) |
 | Access code can be shared onward | Change it in Render; per-minute caps limit damage |

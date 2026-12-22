@@ -1,21 +1,20 @@
 # Project state
 
 - **Project:** Keyscope
-- **Current phase:** 2 complete. Waiting for the owner before Phase 3
+- **Current phase:** 3 built and tested with a stand-in; **live test T-304 is blocked** until two keys are saved
 - **Selections:** one Render service; no database, login or stored files; manual deploy (see DECISIONS.md)
-- **Completed:** T-001, T-101 to T-108, T-201 to T-206; most of T-301 and T-302
-- **Not started:** T-303 onward
-- **Tests:** backend 119 passed, 98% coverage. Front end 30 passed. Real provider success not yet tested (needs keys)
+- **Completed:** T-001, T-101 to T-108, T-201 to T-206; T-301 to T-303
+- **Not started:** T-304, then T-401 onward
+- **Tests:** backend 120 passed, 98% coverage. Front end 30 passed. Browser 26 passed (13 journeys, 2 sizes). Real provider success not yet tested (needs keys)
 - **CI on GitHub:** not yet run
 - **Migrations:** not applicable
-- **Next action:** T-303 when the owner says to start Phase 3
-- **Last verified checkpoint:** Phase 2 front end, 2026-12-22
+- **Next action:** T-304 as soon as the keys are saved
+- **Last verified checkpoint:** Phase 3 stand-in journeys, 2026-12-22
 
 ## Blockers and needs
 | Need | For | Owner action |
 | --- | --- | --- |
-| NVIDIA image host `ai.api.nvidia.com` reachable | T-304, NVIDIA images only | Allow the host when asked |
-| Gemini and NVIDIA test keys | T-304 | Add as environment credentials, never in chat |
+| Gemini and NVIDIA test keys | T-304 | Save as network secrets on the `keyscope` cloud environment, never in chat |
 | Claude GitHub App on `DubbakaSathwik/KeyScope` | Pushing, T-402 | Install it |
 
 ## Workspace facts

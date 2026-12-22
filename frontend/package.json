@@ -11,7 +11,8 @@
     "format:check": "prettier --check .",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "types:api": "cd ../backend && uv run python -c \"import json; from app.main import create_app; print(json.dumps(create_app().openapi()))\" > ../frontend/openapi.json && cd ../frontend && npx -y -p openapi-typescript@7.13.0 -p typescript@5.9.3 openapi-typescript openapi.json -o src/lib/api-types.ts && rm openapi.json && prettier --write src/lib/api-types.ts"
+    "types:api": "cd ../backend && uv run python -c \"import json; from app.main import create_app; print(json.dumps(create_app().openapi()))\" > ../frontend/openapi.json && cd ../frontend && npx -y -p openapi-typescript@7.13.0 -p typescript@5.9.3 openapi-typescript openapi.json -o src/lib/api-types.ts && rm openapi.json && prettier --write src/lib/api-types.ts",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "next": "^16.5.3",
@@ -19,6 +20,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",

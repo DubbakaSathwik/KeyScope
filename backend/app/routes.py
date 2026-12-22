@@ -1,6 +1,8 @@
 """API endpoints."""
 
+import asyncio
 import time
+from collections.abc import Coroutine
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request
@@ -48,45 +50,72 @@ Providers = Annotated[dict[ProviderName, Provider], Depends(providers)]
 OWNER_KEY: list[Any] = [Depends(require_access), Depends(limit_owner_key)]
 
 
+async def _while_connected[T](request: Request, work: Coroutine[Any, Any, T]) -> T:
+    """Stop the provider call if the visitor cancels, so their key is not used further."""
+
+    async def gone() -> None:
+        while (await request.receive())["type"] != "http.disconnect":
+            pass
+
+    task, watch = asyncio.create_task(work), asyncio.create_task(gone())
+    try:
+        await asyncio.wait({task, watch}, return_when=asyncio.FIRST_COMPLETED)
+        if not task.done():
+            raise AppError("invalid_request", "Cancelled.")
+        return task.result()
+    finally:
+        task.cancel()
+        watch.cancel()
+        await asyncio.gather(task, watch, return_exceptions=True)
+
+
 def _since(started: float) -> int:
     return round((time.monotonic() - started) * 1000)
 
 
 @router.post("/scan", dependencies=[Depends(limit_scan)])
-async def scan(body: ScanRequest, found: Providers) -> ScanResponse:
+async def scan(body: ScanRequest, found: Providers, request: Request) -> ScanResponse:
     provider = found[body.provider]
     model = provider.clean_model(body.model)
-    name, capabilities = await run_scan(provider, body.api_key.get_secret_value(), model)
+    name, capabilities = await _while_connected(
+        request, run_scan(provider, body.api_key.get_secret_value(), model)
+    )
     return ScanResponse(
         provider=body.provider, model=model, display_name=name, capabilities=capabilities
     )
 
 
 @router.post("/test/text", dependencies=[Depends(limit_test)])
-async def test_text(body: PromptRequest, found: Providers) -> TextResponse:
+async def test_text(body: PromptRequest, found: Providers, request: Request) -> TextResponse:
     provider = found[body.provider]
     model = provider.clean_model(body.model)
     started = time.monotonic()
-    result = await provider.text(body.api_key.get_secret_value(), model, body.prompt)
+    result = await _while_connected(
+        request, provider.text(body.api_key.get_secret_value(), model, body.prompt)
+    )
     return TextResponse(text=result.text, truncated=result.truncated, elapsed_ms=_since(started))
 
 
 @router.post("/test/vision", dependencies=[Depends(limit_test)])
-async def test_vision(body: VisionRequest, found: Providers) -> TextResponse:
+async def test_vision(body: VisionRequest, found: Providers, request: Request) -> TextResponse:
     provider = found[body.provider]
     model = provider.clean_model(body.model)
     picture = visitor_picture(body.image_base64, body.mime_type)
     started = time.monotonic()
-    result = await provider.text(body.api_key.get_secret_value(), model, body.prompt, picture)
+    result = await _while_connected(
+        request, provider.text(body.api_key.get_secret_value(), model, body.prompt, picture)
+    )
     return TextResponse(text=result.text, truncated=result.truncated, elapsed_ms=_since(started))
 
 
 @router.post("/test/image", dependencies=[Depends(limit_test)])
-async def test_image(body: PromptRequest, found: Providers) -> ImageResponse:
+async def test_image(body: PromptRequest, found: Providers, request: Request) -> ImageResponse:
     provider = found[body.provider]
     model = provider.clean_model(body.model)
     started = time.monotonic()
-    picture = await provider.image(body.api_key.get_secret_value(), model, body.prompt)
+    picture = await _while_connected(
+        request, provider.image(body.api_key.get_secret_value(), model, body.prompt)
+    )
     return ImageResponse(
         image_base64=picture.data, mime_type=picture.mime_type, elapsed_ms=_since(started)
     )
@@ -100,13 +129,19 @@ async def access() -> AccessResponse:
 @router.post("/judge", dependencies=OWNER_KEY)
 async def judge(body: JudgeRequest, request: Request) -> JudgeResponse:
     state = request.app.state
-    return await owner.judge(state.nvidia, state.settings, body.question, body.answer)
+    return await _while_connected(
+        request, owner.judge(state.nvidia, state.settings, body.question, body.answer)
+    )
 
 
 @router.post("/helper", dependencies=OWNER_KEY)
 async def helper(body: HelperRequest, request: Request) -> HelperResponse:
     state = request.app.state
-    return HelperResponse(answer=await owner.helper(state.nvidia, state.settings, body.question))
+    return HelperResponse(
+        answer=await _while_connected(
+            request, owner.helper(state.nvidia, state.settings, body.question)
+        )
+    )
 
 
 @router.api_route(
