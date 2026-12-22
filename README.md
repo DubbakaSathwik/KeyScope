@@ -20,7 +20,7 @@ cd backend && cp .env.example .env && uv sync && uv run uvicorn app.main:create_
 ```bash
 cd frontend && npm ci && npm run dev
 ```
-Open http://localhost:3000. The judge and helper need `NVIDIA_API_KEY` and `ACCESS_CODE` in `backend/.env`; everything else works without them.
+Open http://localhost:3000. Paste the key you want to test into the page, not into `.env`. The judge and helper need `NVIDIA_API_KEY` and `ACCESS_CODE` in `backend/.env`; everything else works without them.
 
 Or run the finished container and open http://localhost:10000:
 ```bash
