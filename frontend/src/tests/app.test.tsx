@@ -1,0 +1,259 @@
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { App } from "@/components/App";
+import { resetContact } from "@/lib/api";
+
+type Handler = (body: Record<string, unknown>, headers: Record<string, string>) => unknown;
+let routes: Record<string, Handler>;
+let calls: { path: string; body: Record<string, unknown> }[];
+
+const KEY = "AIza-test-key-value";
+const LATER = ["videogen", "videoan", "audio", "pdf", "tools"];
+const scanned = (text: string, vision: string, imagegen: string) => ({
+  provider: "gemini",
+  model: "gemini-demo",
+  display_name: "Gemini Demo",
+  capabilities: [
+    { id: "text", status: text, reason: "Reason one." },
+    { id: "vision", status: vision, reason: "Reason two." },
+    { id: "imagegen", status: imagegen, reason: "Not tried yet." },
+    ...LATER.map((id) => ({ id, status: "coming_later", reason: "Later." })),
+  ],
+});
+const fail = (code: string, message: string) => ({ fail: { error: { code, message } } });
+
+beforeEach(() => {
+  calls = [];
+  routes = {
+    scan: () => scanned("supported", "supported", "not_supported"),
+    "test/text": () => ({ text: "I am gemini-demo: hi", truncated: false, elapsed_ms: 1234 }),
+    access: (_, headers) =>
+      headers["X-Access-Code"] === "right-code"
+        ? { ok: true }
+        : fail("access_denied", "Wrong code."),
+    judge: () => ({
+      scores: [
+        { name: "Accuracy", value: 8 },
+        { name: "Clarity", value: 9 },
+        { name: "Follows instructions", value: 7 },
+      ],
+      comment: "Fine.",
+    }),
+    helper: () => ({ answer: "See the pricing page." }),
+  };
+  resetContact();
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    const path = url.replace("/api/v1/", "");
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+    calls.push({ path, body });
+    const result = routes[path]?.(body, init.headers as Record<string, string>);
+    if (result instanceof Promise) return result as Promise<Response>;
+    const failed = (result as { fail?: unknown }).fail;
+    return new Response(JSON.stringify(failed ?? result), { status: failed ? 400 : 200 });
+  });
+  localStorage.clear();
+  sessionStorage.clear();
+  window.history.replaceState(null, "");
+});
+afterEach(cleanup);
+
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+
+async function toSetup() {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(button("Open app"));
+  if (screen.queryByRole("checkbox")) {
+    await user.click(screen.getByRole("checkbox"));
+    await user.click(button("Continue"));
+  }
+  return user;
+}
+async function toPages() {
+  const user = await toSetup();
+  await user.type(screen.getByLabelText("API key"), KEY);
+  await user.type(screen.getByLabelText("Model name"), "gemini-demo");
+  await user.click(button("Scan model"));
+  await user.click(await screen.findByRole("button", { name: "Open test pages" }));
+  return user;
+}
+
+test("terms must be accepted once, and nothing is called on the way", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(button("Open app"));
+  expect(button("Continue")).toBeDisabled();
+  await user.click(screen.getByRole("checkbox"));
+  await user.click(button("Continue"));
+  expect(screen.getByRole("heading", { name: "Scan a model." })).toHaveFocus();
+  expect(calls).toEqual([]);
+  cleanup();
+  render(<App />);
+  await user.click(button("Open app"));
+  expect(screen.getByRole("heading", { name: "Scan a model." })).toBeVisible();
+});
+
+test("scan needs a key, a model and a provider", async () => {
+  const user = await toSetup();
+  await user.click(button("Scan model"));
+  expect(screen.getByText("Add a key and a model name")).toBeVisible();
+  await user.type(screen.getByLabelText("API key"), "unknown-key");
+  await user.type(screen.getByLabelText("Model name"), "m");
+  await user.click(button("Scan model"));
+  expect(screen.getByText("Choose a provider first")).toBeInTheDocument();
+  expect(calls).toEqual([]);
+  await user.selectOptions(screen.getByLabelText("Provider"), "nvidia");
+  await user.click(button("Scan model"));
+  expect(calls[0]?.body).toEqual({ provider: "nvidia", api_key: "unknown-key", model: "m" });
+});
+
+test("a recognised key fills in the provider, and can be overruled", async () => {
+  const user = await toSetup();
+  await user.type(screen.getByLabelText("API key"), KEY);
+  expect(screen.getByLabelText("Provider")).toHaveValue("gemini");
+  await user.selectOptions(screen.getByLabelText("Provider"), "nvidia");
+  expect(screen.getByLabelText("Provider")).toHaveValue("nvidia");
+});
+
+test("a failed scan returns to setup with the reason and keeps what was typed", async () => {
+  routes.scan = () => fail("invalid_key", "The provider did not accept this key.");
+  const user = await toSetup();
+  await user.type(screen.getByLabelText("API key"), KEY);
+  await user.type(screen.getByLabelText("Model name"), "gemini-demo{Enter}");
+  expect(await screen.findByRole("alert")).toHaveTextContent("did not accept this key");
+  expect(screen.getByLabelText("API key")).toHaveValue(KEY);
+});
+
+test("a scan can be cancelled", async () => {
+  routes.scan = () => new Promise(() => {});
+  const user = await toSetup();
+  await user.type(screen.getByLabelText("API key"), KEY);
+  await user.type(screen.getByLabelText("Model name"), "gemini-demo");
+  await user.click(button("Scan model"));
+  await user.click(button("Cancel"));
+  expect(screen.getByLabelText("API key")).toHaveValue(KEY);
+});
+
+test("text run, then the judge asks for the code and never sees the model name", async () => {
+  const user = await toPages();
+  await user.click(button("Send"));
+  expect(screen.getByText("Type something first")).toBeInTheDocument();
+  await user.type(screen.getByLabelText("Prompt"), "Who is gemini-demo?");
+  await user.click(button("Send"));
+  expect(await screen.findByText("I am gemini-demo: hi")).toBeVisible();
+  expect(screen.getByText("1.2 s")).toBeVisible();
+
+  await user.click(button("Analyze"));
+  expect(calls.some((call) => call.path === "judge")).toBe(false);
+  await user.type(screen.getByLabelText("Access code"), "nope{Enter}");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Wrong code.");
+  await user.clear(screen.getByLabelText("Access code"));
+  await user.type(screen.getByLabelText("Access code"), "right-code");
+  await user.click(button("Unlock and analyze"));
+  expect(await screen.findByText("Blind score")).toBeVisible();
+  expect(screen.getByText("9/10")).toBeVisible();
+  expect(calls.at(-1)?.body).toEqual({ question: "Who is [model]?", answer: "I am [model]: hi" });
+});
+
+test("the key and code are never written to browser storage", async () => {
+  const user = await toPages();
+  await user.type(screen.getByLabelText("Prompt"), "Hi");
+  await user.click(button("Send"));
+  await user.click(await screen.findByRole("button", { name: "Analyze" }));
+  await user.type(screen.getByLabelText("Access code"), "right-code{Enter}");
+  await screen.findByText("Blind score");
+  const stored = JSON.stringify([{ ...localStorage }, { ...sessionStorage }, history.state]);
+  expect(stored).not.toContain(KEY);
+  expect(stored).not.toContain("right-code");
+  expect(stored).toContain("gemini-demo");
+});
+
+test("a failed run explains itself and can be tried again", async () => {
+  routes["test/text"] = () => fail("quota_exceeded", "Your quota is used up.");
+  const user = await toPages();
+  await user.type(screen.getByLabelText("Prompt"), "Hi");
+  await user.click(button("Send"));
+  expect(await screen.findByText("Your quota is used up.")).toBeVisible();
+  await user.click(button("Try again"));
+  await waitFor(() => expect(calls.filter((c) => c.path === "test/text")).toHaveLength(2));
+});
+
+test("locked and later pages give their reason", async () => {
+  const user = await toPages();
+  const menu = within(screen.getByRole("navigation", { name: "Test pages" }));
+  await user.click(menu.getByRole("button", { name: /Image generation/ }));
+  expect(screen.getByText("This page is locked")).toBeVisible();
+  await user.click(menu.getByRole("button", { name: /PDF/ }));
+  expect(screen.getByRole("heading", { name: "Coming later" })).toBeVisible();
+  expect(screen.queryByLabelText("Prompt")).toBeNull();
+});
+
+test("an untried page opens with a cost warning and locks if a paid plan is needed", async () => {
+  routes.scan = () => scanned("not_supported", "not_supported", "not_verified");
+  routes["test/image"] = () => fail("needs_paid_plan", "Not in your plan.");
+  const user = await toPages();
+  expect(screen.getByText(/may charge your key for each image/)).toBeVisible();
+  await user.click(button("Use a sample"));
+  await user.click(button("Try it"));
+  expect(await screen.findByText("Needs a paid plan with your provider.")).toBeVisible();
+});
+
+test("an image comes back with a download", async () => {
+  routes.scan = () => scanned("not_supported", "not_supported", "not_verified");
+  routes["test/image"] = () => ({ image_base64: "aGk=", mime_type: "image/png", elapsed_ms: 900 });
+  const user = await toPages();
+  await user.type(screen.getByLabelText("Prompt"), "A boat");
+  await user.click(button("Try it"));
+  expect(await screen.findByRole("img")).toHaveAttribute("src", "data:image/png;base64,aGk=");
+  expect(button("Download")).toBeVisible();
+  expect(button("Generate")).toBeVisible();
+});
+
+test("image analysis needs a picture", async () => {
+  const user = await toPages();
+  const menu = within(screen.getByRole("navigation", { name: "Test pages" }));
+  await user.click(menu.getByRole("button", { name: /Image analysis/ }));
+  await user.type(screen.getByLabelText("Prompt"), "What?");
+  await user.click(button("Analyze image"));
+  expect(screen.getByText("Add an image first")).toBeInTheDocument();
+  await user.upload(
+    screen.getByLabelText("Choose an image"),
+    new File(["x"], "boat.png", { type: "image/png" }),
+  );
+  expect(await screen.findByText("boat.png")).toBeVisible();
+  await user.click(button("Remove"));
+  expect(screen.queryByText("boat.png")).toBeNull();
+});
+
+test("the More sheet closes with Escape and gives focus back", async () => {
+  const user = await toPages();
+  await user.click(button("More"));
+  expect(button("More")).toHaveAttribute("aria-expanded", "true");
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("navigation", { name: "All pages" })).toBeNull();
+  expect(button("More")).toHaveFocus();
+  await user.click(button("More"));
+  await user.click(screen.getByRole("heading", { level: 1 }));
+  expect(screen.queryByRole("navigation", { name: "All pages" })).toBeNull();
+});
+
+test("clearing the session forgets the key and model", async () => {
+  const user = await toPages();
+  await user.click(button("Clear session"));
+  await user.click(button("Open app"));
+  expect(screen.getByLabelText("API key")).toHaveValue("");
+  expect(screen.getByLabelText("Model name")).toHaveValue("");
+});
+
+test("helper: written answers need no code, typed questions do", async () => {
+  const user = await toSetup();
+  await user.click(button("Which models are free?"));
+  expect(screen.getByText(/Free tiers change often/)).toBeVisible();
+  expect(screen.getByText(/May be out of date/)).toBeVisible();
+  expect(calls).toEqual([]);
+  await user.type(screen.getByLabelText("Or ask your own question"), "Which one?{Enter}");
+  await user.type(screen.getByLabelText("Access code"), "right-code{Enter}");
+  expect(await screen.findByText("See the pricing page.")).toBeVisible();
+  expect(calls.map((call) => call.path)).toEqual(["access", "helper"]);
+});

@@ -1,0 +1,42 @@
+[project]
+name = "keyscope-backend"
+version = "0.1.0"
+description = "Keyscope API: scan and test AI model keys"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+  "fastapi>=0.168,<0.169",
+  "httpx>=0.29,<0.30",
+  "pydantic>=2.14,<3",
+  "pydantic-settings>=2.16,<3",
+  "uvicorn>=0.58,<0.59",
+]
+
+[dependency-groups]
+dev = ["bandit>=1.9", "mypy>=2.5", "pip-audit>=2.10", "pytest>=9.2", "pytest-cov>=6", "ruff>=0.17"]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF", "ASYNC"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106", "S107"]
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
+files = ["app", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "--strict-markers"
+
+[tool.coverage.run]
+source = ["app"]
+branch = true

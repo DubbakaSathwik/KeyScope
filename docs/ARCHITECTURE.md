@@ -1,0 +1,120 @@
+# Architecture
+
+```
+Browser (static Next.js app, key held in memory)
+   |  same origin, HTTPS
+Render web service (one Docker container, one worker)
+   |- /            static files from the Next.js export
+   |- /health      status only
+   |- /api/v1/*    FastAPI
+          |- Gemini   generativelanguage.googleapis.com
+          |- NVIDIA   integrate.api.nvidia.com (chat), ai.api.nvidia.com (images)
+```
+No database, login or file storage. Provider hosts are fixed in server settings; a visitor can never supply a URL.
+
+## Folders
+```
+backend/app/       main, config, errors, security (limits, headers), schemas
+backend/app/providers/   base, gemini, nvidia
+backend/app/services/    scan, judge, helper
+backend/tests/
+frontend/src/      app, components, screens, lib (api client, state), styles, fonts
+frontend/e2e/      Playwright, with a stand-in provider server
+Dockerfile         builds the front end, then the Python image
+.github/workflows/ ci.yml, security-scheduled.yml
+design/            visual reference, read only
+```
+
+## API
+POST bodies are JSON and reject unknown fields. The visitor key travels in the body as a secret type.
+
+| Endpoint | Request | Response |
+| --- | --- | --- |
+| `GET /health` | | `{status}` |
+| `POST /api/v1/scan` | provider, api_key, model | provider, model, display_name, capabilities[{id, status, reason}] |
+| `POST /api/v1/test/text` | provider, api_key, model, prompt | text, elapsed_ms, truncated |
+| `POST /api/v1/test/vision` | + image_base64, mime_type | text, elapsed_ms, truncated |
+| `POST /api/v1/test/image` | provider, api_key, model, prompt | image_base64, mime_type, elapsed_ms |
+| `POST /api/v1/access` | header `X-Access-Code` | `{ok}` |
+| `POST /api/v1/judge` | header `X-Access-Code`; question, answer | scores[{name, value}], comment |
+| `POST /api/v1/helper` | header `X-Access-Code`; question | answer |
+
+Capability ids: `text, vision, imagegen, videogen, videoan, audio, pdf, tools`.
+Status values: `supported, not_supported, needs_paid_plan, not_verified, coming_later`.
+
+Errors always look like `{"error": {"code", "message"}}`:
+
+| Code | HTTP | Meaning |
+| --- | --- | --- |
+| invalid_request | 422 | Bad input. The input is never echoed |
+| too_large | 413 | Body over 6 MB |
+| invalid_key | 400 | Provider refused the visitor's key |
+| model_not_found | 404 | Provider does not know the model |
+| unsupported | 400 | Model cannot do this |
+| needs_paid_plan | 402 | Provider says billing is required |
+| quota_exceeded | 429 | Visitor's provider quota is used up |
+| rate_limited | 429 | Our own limit |
+| content_blocked | 422 | Provider safety block |
+| provider_timeout | 504 | No reply in time |
+| provider_error | 502 | Any other provider failure |
+| access_denied | 403 | Missing or wrong access code |
+| judge_unavailable | 503 | NVIDIA_API_KEY or ACCESS_CODE not set |
+| judge_failed | 502 | Judge reply unusable, or owner key failed |
+| not_found | 404 | Unknown address |
+| internal | 500 | Unexpected; details stay in server logs |
+
+## Scan
+1. Validate the model name (letters, digits, `. _ : / @ -`, no `..`).
+2. Fetch model details. This also tests the Gemini key.
+3. If the model is an image generator, skip probes and mark image generation `not_verified`. A text probe could create a billable image.
+4. Otherwise send one tiny text probe, then one tiny picture probe.
+5. A temporary failure on the picture probe gives `not_verified`, not `not_supported`.
+
+Gemini's Model resource has no input or output types (checked in the live v1beta description, revision 20261222), so step 4 is needed. NVIDIA's model list does not prove a key works, so the text probe does that. For NVIDIA image models the key is checked only when an image is run, and the reason text says so.
+
+Provider detection: `nvapi-` is NVIDIA; `AIza` and `AQ.` are Gemini; anything else asks the visitor to choose.
+
+## Limits per minute
+Scan 6, tests 20, judge plus helper 10, wrong codes 5, all API calls 60, per visitor. Judge plus helper also has a cap of 30 across all visitors, so a faked address cannot drain the owner's key. The visitor address comes from one configured trusted header.
+Timeouts: scan probe 20 s, text 60 s, image 120 s.
+
+## Front end
+One page with a `screen` state, as in the design. Browser Back uses history state containing only the screen name and page id.
+Static export only: no server actions, route handlers or middleware.
+Tailwind supplies design tokens and utilities; the design's `app.css` classes are kept in the components layer, without Tailwind's reset, so the result stays faithful.
+
+States added to the design, using existing components:
+| State | Treatment |
+| --- | --- |
+| Error in output | Stage with heading, plain message and Try again |
+| Scan failed | Setup screen with a note naming the problem and the field to fix |
+| Not yet verified | Note with cost warning and "Try it" |
+| Coming later | Existing locked page with its own reason |
+| Access code | Card with a password field, shown at first use of the judge or helper |
+| Server waking | Slim note near the bottom; `/health` retried with growing waits before a call that follows a long pause |
+
+## Environment variables (all server only)
+| Name | Required | Purpose |
+| --- | --- | --- |
+| NVIDIA_API_KEY | For judge and helper | Owner's key |
+| ACCESS_CODE | For judge and helper | Shared code, 12 or more characters |
+| JUDGE_MODEL, HELPER_MODEL | No | NVIDIA model ids |
+| TRUSTED_IP_HEADER | On Render | Header that carries the visitor address |
+| APP_ENV | No | `production` turns off API docs |
+| PORT | Set by Render | Port to listen on |
+Without the first two, scanning and testing still work and the judge reports itself unavailable. The browser needs no variables.
+
+## Security
+Same-origin only, no CORS. Content Security Policy with script hashes, no framing, no referrer. Constant-time code comparison. Generic validation errors. HTTP client logging reduced so keys never appear. Provider error text is mapped to our own messages, never passed through.
+
+## Capacity
+Work is mostly waiting on providers, so one small instance suits 60 users. Images are the memory risk (6 MB bodies on a small free instance); Phase 4 tests this. Upgrade path: a paid Render instance, no code change. More than one instance would need shared rate limits.
+Free Render services sleep after about 15 idle minutes, so the first visitor waits about a minute.
+
+## Known risks
+| Risk | Plan |
+| --- | --- |
+| NVIDIA image request and reply format known only from search summaries | Test with a real key in Phase 3 |
+| NVIDIA error codes partly confirmed | Seen live: bad key 403, unknown model 404 (plain text), retired model 410 even with a bad key, so treat 410 as model_not_found with a "retired" message. Paid-plan and quota codes still need Phase 3 |
+| Default judge model may be retired | `meta/llama-3.3-70b-instruct` was retired 2026-08-26. Start with `nvidia/nemotron-3-ultra-550b-a55b` (listed 2026-12-22, not yet run with a real key) |
+| Access code can be shared onward | Change it in Render; per-minute caps limit damage |

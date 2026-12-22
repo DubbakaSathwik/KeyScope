@@ -1,0 +1,46 @@
+# Decisions
+
+Newest wins. Owner decisions override the original product document and master prompt.
+
+## Deployment selections (2026-12-22)
+| Gate item | Selection | Source |
+| --- | --- | --- |
+| Backend host | Render (A1) | Owner |
+| Front-end host | The same Render service. Replaces Netlify (B1) | Owner, later message |
+| Database | None. Browser storage only, for harmless values | Owner |
+| Sign-in | None (E4). No admin area exists, so no Firebase at all | Owner |
+| File uploads | None stored (D1). Images for analysis pass through memory | Owner |
+| Active users | Up to 60 | Default |
+| Repository | GitHub `DubbakaSathwik/KeyScope`, public | Owner, later message |
+| Deploy mode | Checks only, owner deploys by hand (F2) | Owner |
+
+## Product and architecture
+| ID | Decision | Reason |
+| --- | --- | --- |
+| D-01 | One Docker web service: FastAPI serves the API and the Next.js static export | One site, one link; no CORS needed |
+| D-02 | Judge and helper need a shared access code, checked by the server | Without login, strangers could use up the owner's NVIDIA quota |
+| D-03 | No daily limit. Per-minute limits only, held in server memory | Owner declined a daily limit; there is no database |
+| D-04 | Visitor API key and access code live in page memory only, never local or session storage | Product rule: never saved. A refresh clears them |
+| D-05 | Local storage holds only terms acceptance and last provider and model name | Harmless and convenient |
+| D-06 | All provider calls go through our server | One code path and one error format for both providers. The terms must say so plainly |
+| D-07 | Pages with status "Not yet verified" open, with a cost warning and "Try it" | Otherwise image generation could never unlock |
+| D-08 | Provider is detected from the key, with a manual choice as backup | The design has no provider field and key prefixes can change |
+| D-09 | Video, audio, PDF and tool use show "Coming later" | Outside the first release, but kept visible as designed |
+| D-10 | The judge scores one answer. No shuffling | Shuffling matters only when comparing several answers |
+| D-11 | Exact model name is replaced with "[model]" before text goes to the judge | Keeps the judge blind. An answer may still name its maker by itself; known limit |
+| D-12 | Helper keeps the 3 written answers without a code; typed questions need the code | Written answers cost nothing |
+| D-13 | Judge and helper model names are environment variables | Hosted models get retired |
+| D-14 | Imagen `:predict` is not supported. Gemini image models use `generateContent` | Google has shut down Imagen on the Gemini API |
+| D-15 | The app's #666666 is used for quiet text, not the document's #6B6B6B | The design handoff says the app is authoritative |
+| D-16 | Demo unlocks, login screen, sign-out and preview wording are removed. "Sign out" becomes "Clear session" | No login; no simulated features in the product |
+| D-17 | `/health` is checked before a call that follows 10 quiet minutes, not on page load | The page and API share one server, so a loaded page means it is awake. Only `/health` is repeated, never a provider call |
+| D-18 | TypeScript stays on 6.0.x | eslint-config-next 16.5.3 requires TypeScript below 6.1 |
+| D-19 | Semgrep instead of CodeQL | CodeQL on private repositories needs a paid GitHub product (recheck in Phase 4) |
+| D-20 | The third mobile tab is "Create" (image generation) instead of PDF | PDF is coming later; image generation works now |
+| D-21 | The scan bar shows time passing, not steps | The server sends one reply at the end, so step messages would be invented |
+| D-22 | API types are generated from the back end (`npm run types:api`) | Keeps both sides in step |
+
+## Assumptions
+- The access code is long (at least 12 characters) and the owner changes it if it leaks.
+- Visitors enter an exact provider model name.
+- One Render instance with one worker, so in-memory rate limits are accurate.

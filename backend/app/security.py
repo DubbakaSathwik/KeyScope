@@ -1,0 +1,233 @@
+"""Rate limits, request size limit, security headers and safe request logging."""
+
+import base64
+import hashlib
+import hmac
+import logging
+import re
+import time
+from collections import deque
+from collections.abc import Callable
+from pathlib import Path
+
+from fastapi import Request
+from starlette.datastructures import Headers, MutableHeaders
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from .errors import AppError
+
+log = logging.getLogger("keyscope")
+
+MAX_BODY = 6 * 1024 * 1024
+WINDOW = 60.0
+
+
+class RateLimiter:
+    """Sliding one-minute window, held in memory. Correct for one worker."""
+
+    MAX_KEYS = 10_000
+
+    def __init__(self, limit: int, clock: Callable[[], float] = time.monotonic) -> None:
+        self.limit = limit
+        self.clock = clock
+        self.hits: dict[str, deque[float]] = {}
+
+    def _recent(self, key: str) -> deque[float]:
+        cutoff = self.clock() - WINDOW
+        hits = self.hits.get(key, deque())
+        while hits and hits[0] <= cutoff:
+            hits.popleft()
+        return hits
+
+    def is_full(self, key: str) -> bool:
+        return len(self._recent(key)) >= self.limit
+
+    def add(self, key: str) -> None:
+        hits = self._recent(key)
+        hits.append(self.clock())
+        self.hits[key] = hits
+        if len(self.hits) > self.MAX_KEYS:
+            self._shrink()
+
+    def _shrink(self) -> None:
+        for key in list(self.hits):
+            if not self._recent(key):
+                del self.hits[key]
+        while len(self.hits) > self.MAX_KEYS:
+            del self.hits[next(iter(self.hits))]
+
+    def check(self, key: str) -> None:
+        if self.is_full(key):
+            raise AppError("rate_limited")
+        self.add(key)
+
+
+class Limits:
+    def __init__(self) -> None:
+        self.api = RateLimiter(60)
+        self.scan = RateLimiter(6)
+        self.test = RateLimiter(20)
+        self.owner_key = RateLimiter(10)
+        self.owner_key_total = RateLimiter(30)
+        self.wrong_code = RateLimiter(5)
+
+
+def visitor_address(scope: Scope, trusted_header: str) -> str:
+    if trusted_header and (value := Headers(scope=scope).get(trusted_header)):
+        return value.strip()[:64]
+    client = scope.get("client")
+    return str(client[0]) if client else "unknown"
+
+
+def require_access(request: Request) -> None:
+    """Check the access code, then the limits that protect the owner's key."""
+    state = request.app.state
+    if not state.settings.nvidia_api_key or not state.settings.access_code:
+        raise AppError("judge_unavailable")
+    address = visitor_address(request.scope, state.settings.trusted_ip_header)
+    limits: Limits = state.limits
+    if limits.wrong_code.is_full(address):
+        raise AppError("rate_limited", "Too many wrong codes. Wait a minute and try again.")
+    given = request.headers.get("x-access-code", "")
+    if not given:
+        raise AppError("access_denied", "Enter the access code to use this.")
+    expected = state.settings.access_code.get_secret_value()
+    if not hmac.compare_digest(given.encode(), expected.encode()):
+        limits.wrong_code.add(address)
+        log.warning("wrong access code")
+        raise AppError("access_denied")
+
+
+def limit_owner_key(request: Request) -> None:
+    state = request.app.state
+    limits: Limits = state.limits
+    limits.owner_key.check(visitor_address(request.scope, state.settings.trusted_ip_header))
+    if limits.owner_key_total.is_full("all"):
+        raise AppError("rate_limited", "The judge is busy. Wait a minute and try again.")
+    limits.owner_key_total.add("all")
+
+
+INLINE_SCRIPT = re.compile(r"<script(?![^>]*\ssrc=)[^>]*>(.*?)</script>", re.S | re.I)
+
+
+def site_policy(static_dir: Path) -> str:
+    """Content policy that allows only the site's own scripts.
+
+    A static Next.js export contains inline scripts, so each one is allowed by its hash.
+    """
+    hashes: set[str] = set()
+    for page in static_dir.rglob("*.html"):
+        for script in INLINE_SCRIPT.findall(page.read_text("utf-8")):
+            digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
+            hashes.add(f"'sha256-{digest}'")
+    scripts = " ".join(["'self'", *sorted(hashes)])
+    return (
+        f"default-src 'none'; script-src {scripts}; style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; "
+        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    )
+
+
+class ProtectionMiddleware:
+    """Wraps the whole app: limits, body size, headers, logging and a last-resort error."""
+
+    def __init__(
+        self,
+        app: ASGIApp,
+        limits: Limits,
+        trusted_header: str,
+        policy: str,
+        production: bool,
+        known_paths: set[str],
+    ) -> None:
+        self.app = app
+        self.limits = limits
+        self.trusted_header = trusted_header
+        self.policy = policy
+        self.production = production
+        self.known_paths = known_paths
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        path: str = scope["path"]
+        is_api = path.startswith("/api/")
+        started = time.monotonic()
+        status = 0
+
+        async def send_with_headers(message: Message) -> None:
+            nonlocal status
+            if message["type"] == "http.response.start":
+                status = message["status"]
+                self._add_headers(MutableHeaders(scope=message), path, is_api)
+            await send(message)
+
+        try:
+            if is_api:
+                self.limits.api.check(visitor_address(scope, self.trusted_header))
+                receive = await self._read_body(scope, receive)
+            await self.app(scope, receive, send_with_headers)
+        except AppError as error:
+            await error.response()(scope, receive, send_with_headers)
+        except Exception as error:
+            # Only the type and place are logged: messages could contain visitor data.
+            log.error("unexpected %s at %s", type(error).__name__, _place(error))
+            if status:
+                raise RuntimeError("response already started") from None
+            await AppError("internal").response()(scope, receive, send_with_headers)
+        finally:
+            if is_api:
+                elapsed = int((time.monotonic() - started) * 1000)
+                shown = path if path in self.known_paths else "(unknown path)"
+                log.info("%s %s %s %sms", scope["method"], shown, status, elapsed)
+
+    async def _read_body(self, scope: Scope, receive: Receive) -> Receive:
+        length = Headers(scope=scope).get("content-length", "")
+        if length.isdigit() and int(length) > MAX_BODY:
+            raise AppError("too_large")
+        body = bytearray()
+        more = True
+        while more:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                break
+            body += message.get("body", b"")
+            if len(body) > MAX_BODY:
+                raise AppError("too_large")
+            more = message.get("more_body", False)
+        sent = False
+
+        async def replay() -> Message:
+            nonlocal sent
+            if sent:
+                return await receive()
+            sent = True
+            return {"type": "http.request", "body": bytes(body), "more_body": False}
+
+        return replay
+
+    def _add_headers(self, headers: MutableHeaders, path: str, is_api: bool) -> None:
+        headers["X-Content-Type-Options"] = "nosniff"
+        headers["Referrer-Policy"] = "no-referrer"
+        headers["X-Frame-Options"] = "DENY"
+        headers["Cross-Origin-Opener-Policy"] = "same-origin"
+        headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        if self.production:
+            headers["Strict-Transport-Security"] = "max-age=31536000"
+        if is_api or path == "/health":
+            headers["Cache-Control"] = "no-store"
+            headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
+        elif path.startswith("/_next/static/"):
+            headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        else:
+            headers["Cache-Control"] = "no-cache"
+        if not is_api and path not in ("/health", "/docs"):
+            headers["Content-Security-Policy"] = self.policy
+
+
+def _place(error: Exception) -> str:
+    trace = error.__traceback__
+    while trace and trace.tb_next:
+        trace = trace.tb_next
+    return f"{Path(trace.tb_frame.f_code.co_filename).name}:{trace.tb_lineno}" if trace else "?"
