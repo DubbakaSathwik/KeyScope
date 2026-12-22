@@ -3,11 +3,9 @@
 Keyscope is built and tested against a stand-in provider. It is **not deployed**, and no real model has answered yet.
 
 ## Before sharing the site
-1. Give the Claude GitHub App access to `KeyScope`, or push the code yourself.
-2. See the first CI run pass on GitHub.
-3. Pass the live test (T-304) with real Gemini and NVIDIA keys.
-4. Deploy and check, following [DEPLOYMENT.md](DEPLOYMENT.md).
-5. Try the site in Safari and on a phone.
+1. Pass the live test (T-304) with real Gemini and NVIDIA keys.
+2. Deploy and check, following [DEPLOYMENT.md](DEPLOYMENT.md).
+3. Try the site in Safari and on a phone.
 
 ## Where things are
 | Need | Look in |

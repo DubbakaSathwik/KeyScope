@@ -1,6 +1,6 @@
 # Phase 4 handoff: testing, security and hosting files
 
-**A. Phase.** 4, 2026-12-22. T-401, T-403, T-404 and T-405 complete. T-402 is written but has never run on GitHub. T-304 from Phase 3 is still blocked.
+**A. Phase.** 4, 2026-12-22. T-401, T-403, T-404 and T-405 complete. T-402 passed its first run on GitHub later the same day. T-304 from Phase 3 is still blocked.
 
 **B. Completed.** Dockerfile, Render Blueprint, CI, weekly security scan, live-site check, Dependabot, accessibility tests, load test, README, SECURITY, DEPLOYMENT, TEST_REPORT, HANDOFF.
 
@@ -10,7 +10,7 @@
 
 **F. Issues.**
 - No real model has answered yet.
-- GitHub refuses pushes until the Claude GitHub App has access, so CI is unproven.
+- The weekly scan and live-site check have not run on GitHub yet.
 - `render.yaml` was written from search summaries of Render's docs and has not been accepted by Render yet.
 - The visitor-address header on Render is unconfirmed; the live-site check covers it.
 - Safari, Firefox, real phones and screen readers are untested.
@@ -30,7 +30,7 @@
 - [x] The server survives 60 visitors at once within 512 MB
 - [x] No automatic accessibility violations
 - [x] No owner secret in the website files
-- [ ] CI green on GitHub
+- [x] CI green on GitHub
 - [ ] Live test with real keys
 - [ ] Deployed and checked by the owner
 

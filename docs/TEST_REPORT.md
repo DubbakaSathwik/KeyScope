@@ -10,7 +10,7 @@
 | Accessibility | axe rules (WCAG 2.2 A and AA, best practice) on 12 screens and states at both sizes: no violations |
 | Code quality | ruff, strict mypy, ESLint, Prettier and TypeScript clean |
 | Security tools | Bandit clean; pip-audit and npm audit: no known vulnerabilities; gitleaks: only two made-up test keys |
-| Workflow files | actionlint clean; **not yet run on GitHub** |
+| Workflow files | actionlint clean; first CI run on GitHub passed. The weekly scan and live-site check have not run there yet |
 | Live-site check | Passes on a correct container, fails on a wrongly configured one |
 
 ## Load

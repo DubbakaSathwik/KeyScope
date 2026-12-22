@@ -1,6 +1,6 @@
 # Feature matrix
 
-Everyone is a visitor. "Code" means the access code is required. Status: F-01 to F-17 **built** and tested against stand-in providers. Real providers and the first GitHub run are **still open**.
+Everyone is a visitor. "Code" means the access code is required. Status: F-01 to F-17 **built** and tested against stand-in providers. Real providers are **still open**.
 
 | Feature | Requirements | Screen | Endpoint | Access | Planned tests |
 | --- | --- | --- | --- | --- | --- |

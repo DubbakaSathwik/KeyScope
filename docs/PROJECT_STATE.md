@@ -1,21 +1,20 @@
 # Project state
 
 - **Project:** Keyscope
-- **Current phase:** 4 built and tested in the workspace. **Still open:** live test T-304 (needs keys) and the first GitHub run (needs push access)
+- **Current phase:** 4 built and tested in the workspace. **Still open:** live test T-304, which the owner is running locally with their own keys
 - **Selections:** one Render service; no database, login or stored files; manual deploy (see DECISIONS.md)
-- **Completed:** T-001, T-101 to T-108, T-201 to T-206; T-301 to T-303, T-401, T-403 to T-405; T-402 written but not yet run on GitHub
+- **Completed:** T-001, T-101 to T-108, T-201 to T-206; T-301 to T-303, T-401 to T-405
 - **Not started:** T-304
 - **Tests:** see TEST_REPORT.md. Real provider success not yet tested
-- **CI on GitHub:** not yet run
+- **CI on GitHub:** first run passed on 2026-12-22 (backend, frontend, repository, image)
 - **Migrations:** not applicable
-- **Next action:** push, watch CI, then T-304 as soon as the keys are saved
+- **Next action:** fix anything the owner finds in T-304
 - **Last verified checkpoint:** Phase 4 browser tests against the Docker image, 2026-12-22
 
 ## Blockers and needs
 | Need | For | Owner action |
 | --- | --- | --- |
-| Gemini and NVIDIA test keys | T-304 | Save as network secrets on the `keyscope` cloud environment, never in chat |
-| Claude GitHub App on `DubbakaSathwik/KeyScope` | Pushing, T-402 | Install it |
+| Gemini and NVIDIA test keys | T-304 | Owner tests locally: NVIDIA key in `backend/.env`, visitor keys pasted into the page |
 
 ## Workspace facts
 Node 22, Python 3.13, uv and Chromium (Playwright 1.63.0) are installed. Pin Playwright to 1.63.0 here.
