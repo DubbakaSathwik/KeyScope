@@ -41,6 +41,12 @@ test("every test page passes the automatic accessibility rules", async ({ app })
   await app.button("Analyze").click();
   await expect(page.getByLabel("Access code")).toBeVisible();
   await check(page, "access code");
+  await app.menu(/Conversation/);
+  await check(page, "conversation, empty");
+  await page.getByLabel("Message", { exact: true }).fill("Hello");
+  await app.button("Send").click();
+  await expect(page.getByText(/A rate limit is/)).toBeVisible();
+  await check(page, "conversation");
   await app.menu(/Image analysis/);
   await check(page, "image analysis");
   await app.menu(/Image generation/);

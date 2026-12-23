@@ -55,6 +55,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/test/chat": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Test Chat */
+    post: operations["test_chat_api_v1_test_chat_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/test/vision": {
     parameters: {
       query?: never;
@@ -159,7 +176,16 @@ export interface components {
        * Id
        * @enum {string}
        */
-      id: "text" | "vision" | "imagegen" | "videogen" | "videoan" | "audio" | "pdf" | "tools";
+      id:
+        | "text"
+        | "chat"
+        | "vision"
+        | "imagegen"
+        | "videogen"
+        | "videoan"
+        | "audio"
+        | "pdf"
+        | "tools";
       /**
        * Status
        * @enum {string}
@@ -167,6 +193,36 @@ export interface components {
       status: "supported" | "not_supported" | "needs_paid_plan" | "not_verified" | "coming_later";
       /** Reason */
       reason: string;
+    };
+    /** ChatMessage */
+    ChatMessage: {
+      /**
+       * Role
+       * @enum {string}
+       */
+      role: "user" | "model";
+      /** Text */
+      text: string;
+    };
+    /**
+     * ChatRequest
+     * @description The whole conversation so far. The server keeps none of it.
+     */
+    ChatRequest: {
+      /**
+       * Provider
+       * @enum {string}
+       */
+      provider: "gemini" | "nvidia";
+      /**
+       * Api Key
+       * Format: password
+       */
+      api_key: string;
+      /** Model */
+      model: string;
+      /** Messages */
+      messages: components["schemas"]["ChatMessage"][];
     };
     /** ErrorBody */
     ErrorBody: {
@@ -417,6 +473,39 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["PromptRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TextResponse"];
+        };
+      };
+      /** @description Client Error */
+      "4XX": {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
+  test_chat_api_v1_test_chat_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ChatRequest"];
       };
     };
     responses: {

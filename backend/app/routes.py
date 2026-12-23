@@ -11,6 +11,7 @@ from .errors import AppError
 from .providers.base import Provider, visitor_picture
 from .schemas import (
     AccessResponse,
+    ChatRequest,
     ErrorResponse,
     HelperRequest,
     HelperResponse,
@@ -108,6 +109,19 @@ async def test_text(body: PromptRequest, found: Providers, request: Request) -> 
     started = time.monotonic()
     result, calls = await _for_visitor(
         request, body, provider.text(body.api_key.get_secret_value(), model, body.prompt)
+    )
+    return TextResponse(
+        text=result.text, truncated=result.truncated, elapsed_ms=_since(started), calls=calls
+    )
+
+
+@router.post("/test/chat", dependencies=[Depends(limit_test)])
+async def test_chat(body: ChatRequest, found: Providers, request: Request) -> TextResponse:
+    provider = found[body.provider]
+    model = provider.clean_model(body.model)
+    started = time.monotonic()
+    result, calls = await _for_visitor(
+        request, body, provider.chat(body.api_key.get_secret_value(), model, body.messages)
     )
     return TextResponse(
         text=result.text, truncated=result.truncated, elapsed_ms=_since(started), calls=calls

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ApiError, api, resetContact, watchWaking, type Capability } from "@/lib/api";
 import { hideModel } from "@/lib/blind";
 import { afterRun, firstOpenPage } from "@/lib/capabilities";
+import { toMessages } from "@/lib/chat";
 import { readPicture } from "@/lib/file";
 import { detectProvider } from "@/lib/provider";
 import { lastModel, rememberModel } from "@/lib/storage";
@@ -128,4 +129,22 @@ test("waking gives up with a clear error", async () => {
   await vi.advanceTimersByTimeAsync(120_000);
   await result;
   expect(fetchMock.mock.calls.every(([url]) => url === "/health")).toBe(true);
+});
+
+test("a long conversation leaves out its oldest turns and stays within the server limits", () => {
+  const turn = (size: number) => ({
+    question: "q",
+    answer: "a".repeat(size),
+    truncated: false,
+    ms: 1,
+  });
+  const many = toMessages(
+    Array.from({ length: 25 }, () => turn(10)),
+    "Last",
+  );
+  expect([many.messages.length, many.dropped]).toEqual([41, 5]);
+  const large = toMessages([turn(50_000), turn(50_000), turn(50_000)], "Last");
+  expect([large.messages.length, large.dropped]).toEqual([3, 2]);
+  expect(large.messages[0]?.role).toBe("user");
+  expect(large.messages.at(-1)).toEqual({ role: "user", text: "Last" });
 });

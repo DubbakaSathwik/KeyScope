@@ -8,6 +8,7 @@ import httpx
 
 from ..config import Settings
 from ..errors import AppError
+from ..schemas import ChatMessage
 from .base import ModelInfo, Picture, TextResult, call, provider_picture, read_json
 
 BLOCKED = {
@@ -68,20 +69,16 @@ class Gemini:
         self,
         key: str,
         model: str,
-        prompt: str,
-        picture: Picture | None,
+        contents: list[dict[str, Any]],
         config: dict[str, Any],
         limit: float,
     ) -> dict[str, Any]:
-        parts: list[dict[str, Any]] = [{"text": prompt}]
-        if picture:
-            parts.insert(0, {"inlineData": {"mimeType": picture.mime_type, "data": picture.data}})
         response = await call(
             self.http,
             "POST",
             f"{self._url(model)}:generateContent",
             headers={"x-goog-api-key": key},
-            json={"contents": [{"role": "user", "parts": parts}], "generationConfig": config},
+            json={"contents": contents, "generationConfig": config},
             timeout=limit,
         )
         if response.status_code != 200:
@@ -92,8 +89,7 @@ class Gemini:
         data = await self._generate(
             key,
             model,
-            "Reply with OK.",
-            picture,
+            _question("Reply with OK.", picture),
             {"maxOutputTokens": 16},
             self.settings.probe_timeout,
         )
@@ -103,8 +99,15 @@ class Gemini:
     async def text(
         self, key: str, model: str, prompt: str, picture: Picture | None = None
     ) -> TextResult:
+        return await self._answer(key, model, _question(prompt, picture))
+
+    async def chat(self, key: str, model: str, messages: list[ChatMessage]) -> TextResult:
+        contents = [{"role": item.role, "parts": [{"text": item.text}]} for item in messages]
+        return await self._answer(key, model, contents)
+
+    async def _answer(self, key: str, model: str, contents: list[dict[str, Any]]) -> TextResult:
         data = await self._generate(
-            key, model, prompt, picture, {"maxOutputTokens": 8192}, self.settings.text_timeout
+            key, model, contents, {"maxOutputTokens": 8192}, self.settings.text_timeout
         )
         parts, finish = _first_answer(data)
         text = "".join(str(part.get("text") or "") for part in parts).strip()
@@ -118,8 +121,7 @@ class Gemini:
         data = await self._generate(
             key,
             model,
-            prompt,
-            None,
+            _question(prompt),
             {"responseModalities": ["TEXT", "IMAGE"]},
             self.settings.image_timeout,
         )
@@ -130,6 +132,13 @@ class Gemini:
         if finish in BLOCKED:
             raise AppError("content_blocked")
         raise AppError("provider_error", "The model replied without an image.")
+
+
+def _question(prompt: str, picture: Picture | None = None) -> list[dict[str, Any]]:
+    parts: list[dict[str, Any]] = [{"text": prompt}]
+    if picture:
+        parts.insert(0, {"inlineData": {"mimeType": picture.mime_type, "data": picture.data}})
+    return [{"role": "user", "parts": parts}]
 
 
 def _first_answer(data: dict[str, Any]) -> tuple[list[dict[str, Any]], str]:

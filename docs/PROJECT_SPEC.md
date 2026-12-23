@@ -39,6 +39,8 @@ Priority: M mandatory, I important.
 | REQ-025 | I | Browser Back moves between screens without losing the key |
 | REQ-026 | M | GitHub Actions checks on every push, plus a weekly security scan |
 | REQ-027 | M | One Docker image serves the site and API, ready for Render |
+| REQ-028 | M | Conversation page: back-and-forth text chat that remembers earlier messages (owner, 2026-12-23) |
+| REQ-029 | M | Error button above the input: requests, replies, status codes and times, never the key (owner, 2026-12-23) |
 
 ## Out of scope for this release
 Accounts, history, comparing keys, preset test cases, scoring media, video, audio, PDF, tool use, more providers.

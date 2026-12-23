@@ -135,10 +135,27 @@ test("the Error button shows the provider's own words and hides the key", async 
   await expect(details).not.toContainText(GOOD_KEY);
 });
 
+test("a conversation carries on from what was said", async ({ app }) => {
+  const { page } = app;
+  await app.openPages(`gemini-demo-${app.tag}`);
+  await app.menu(/Conversation/);
+  const before = (await app.calls()).length;
+  for (const words of ["Hello", "And then?"]) {
+    await page.getByLabel("Message", { exact: true }).fill(words);
+    await page.getByLabel("Message", { exact: true }).press("Enter");
+    await expect(page.getByText("Thinking")).toHaveCount(0);
+    await expect(app.button("Send")).toBeEnabled();
+  }
+  await expect(page.getByRole("log")).toContainText("And then?");
+  const sent = (await app.calls()).slice(before).map((call) => call.body.contents as unknown[]);
+  expect(sent.map((contents) => contents.length)).toEqual([1, 3]);
+});
+
 test("a speech model does not open the text page", async ({ app }) => {
   await app.start();
   await app.scan(`gemini-3.8-flash-tts-${app.tag}`);
-  await expect(app.page.getByText(/no page that fits this model/)).toBeVisible();
+  await expect(app.page.getByText("No page fits this model yet")).toBeVisible();
+  await expect(app.page.getByText(/This model makes audio/)).toBeVisible();
   expect(await app.calls()).toHaveLength(1);
 });
 

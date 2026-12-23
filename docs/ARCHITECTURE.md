@@ -33,13 +33,14 @@ POST bodies are JSON and reject unknown fields. The visitor key travels in the b
 | `GET /health` | | `{status}` |
 | `POST /api/v1/scan` | provider, api_key, model | provider, model, display_name, capabilities[{id, status, reason}] |
 | `POST /api/v1/test/text` | provider, api_key, model, prompt | text, elapsed_ms, truncated |
+| `POST /api/v1/test/chat` | provider, api_key, model, messages[{role: user or model, text}] | text, elapsed_ms, truncated |
 | `POST /api/v1/test/vision` | + image_base64, mime_type | text, elapsed_ms, truncated |
 | `POST /api/v1/test/image` | provider, api_key, model, prompt | image_base64, mime_type, elapsed_ms |
 | `POST /api/v1/access` | header `X-Access-Code` | `{ok}` |
 | `POST /api/v1/judge` | header `X-Access-Code`; question, answer | scores[{name, value}], comment |
 | `POST /api/v1/helper` | header `X-Access-Code`; question | answer |
 
-Capability ids: `text, vision, imagegen, videogen, videoan, audio, pdf, tools`.
+Capability ids: `text, chat, vision, imagegen, videogen, videoan, audio, pdf, tools`.
 Status values: `supported, not_supported, needs_paid_plan, not_verified, coming_later`.
 
 Scan and test replies, and their errors, also carry `calls`: one entry per provider call with method, url, sent, status, reply and elapsed_ms. The Error panel shows these. Judge and helper calls use the owner's key, so theirs are never listed.

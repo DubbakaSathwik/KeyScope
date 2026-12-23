@@ -12,6 +12,7 @@ interface Props {
 
 export function Results({ scan, onHome, onChangeKey, onRescan, onOpen }: Props) {
   const first = firstOpenPage(scan.capabilities);
+  const text = scan.capabilities.find((item) => item.id === "text");
   return (
     <>
       <TopBar onHome={onHome}>
@@ -43,7 +44,15 @@ export function Results({ scan, onHome, onChangeKey, onRescan, onOpen }: Props) 
           </button>
         ) : (
           <>
-            <p className="alert">Keyscope has no page that fits this model yet. Try another one.</p>
+            <div className="alert">
+              <b>No page fits this model yet</b>
+              <p>
+                {text?.reason}{" "}
+                {text?.status === "needs_paid_plan"
+                  ? "Try a model that your plan includes."
+                  : "To chat or ask questions, choose a model that writes text."}
+              </p>
+            </div>
             <button className="b" onClick={onChangeKey}>
               Try another model
             </button>

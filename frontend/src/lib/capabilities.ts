@@ -19,6 +19,13 @@ export const PAGES: Record<PageId, PageInfo> = {
     hint: "Ask anything",
     sample: "Explain an API rate limit to a first-year student.",
   },
+  chat: {
+    name: "Conversation",
+    about: "Talk with the model, message by message. It sees what you both said before.",
+    action: "Send",
+    hint: "Type a message",
+    sample: "",
+  },
   vision: {
     name: "Image analysis",
     about: "Add a picture and ask about it. Good for checking how well a model reads images.",

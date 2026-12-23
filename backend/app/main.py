@@ -25,6 +25,7 @@ FIELDS = {
     "api_key": "API key",
     "model": "model name",
     "prompt": "prompt",
+    "messages": "conversation",
     "image_base64": "image",
     "mime_type": "image type",
     "question": "question",

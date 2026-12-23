@@ -2,7 +2,7 @@
 
 Paste an AI API key and a model name, see what the model supports, then try it. Text answers can get a blind score from a judge model.
 
-Works with Gemini and NVIDIA keys: text, image analysis and image generation. Video, audio, PDF and tool use are planned.
+Works with Gemini and NVIDIA keys: text, conversation, image analysis and image generation. Video, audio, PDF and tool use are planned.
 
 - Keys stay in the open page. They are never saved or logged.
 - Nothing is sent to a provider until you press a button.

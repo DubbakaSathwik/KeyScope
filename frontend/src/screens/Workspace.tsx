@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Brand } from "@/components/Brand";
+import { ChatPage } from "@/components/ChatPage";
 import { LogoMark } from "@/components/Icons";
 import { TestPage } from "@/components/TestPage";
 import type { ScanRequest, ScanResult } from "@/lib/api";
+import type { Turn } from "@/lib/chat";
 import { MENU_TEXT, PAGES, isOpen, type PageId } from "@/lib/capabilities";
 
 interface Props {
@@ -25,6 +27,7 @@ interface Props {
 
 const TABS = [
   ["Text", "text"],
+  ["Chat", "chat"],
   ["Image", "vision"],
   ["Create", "imagegen"],
 ] as const;
@@ -32,6 +35,7 @@ const TABS = [
 export function Workspace(props: Props) {
   const { scan, target, page, code, onOpen, onRescan, onChangeKey, onClear } = props;
   const [more, setMore] = useState(false);
+  const [turns, setTurns] = useState<Turn[]>([]); // Kept while other pages are open.
   const moreButton = useRef<HTMLButtonElement>(null);
   const sheet = useRef<HTMLElement>(null);
   const capability = scan.capabilities.find((item) => item.id === page);
@@ -100,7 +104,9 @@ export function Workspace(props: Props) {
           </header>
           <p className="q -mt-2 max-w-[720px]">{PAGES[page].about}</p>
           {capability.status !== "coming_later" && props.errorLog}
-          {isOpen(capability.status) ? (
+          {isOpen(capability.status) && page === "chat" ? (
+            <ChatPage target={target} turns={turns} onTurns={setTurns} onToast={props.onToast} />
+          ) : isOpen(capability.status) ? (
             <TestPage
               key={page}
               target={target}

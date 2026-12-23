@@ -16,6 +16,7 @@ const scanned = (text: string, vision: string, imagegen: string) => ({
   display_name: "Gemini Demo",
   capabilities: [
     { id: "text", status: text, reason: "Reason one." },
+    { id: "chat", status: text, reason: "Reason one." },
     { id: "vision", status: vision, reason: "Reason two." },
     { id: "imagegen", status: imagegen, reason: "Not tried yet." },
     ...LATER.map((id) => ({ id, status: "coming_later", reason: "Later." })),
@@ -256,6 +257,42 @@ test("helper: written answers need no code, typed questions do", async () => {
   await user.type(screen.getByLabelText("Access code"), "right-code{Enter}");
   expect(await screen.findByText("See the pricing page.")).toBeVisible();
   expect(calls.map((call) => call.path)).toEqual(["access", "helper"]);
+});
+
+test("a conversation sends what was said before, and survives a visit to another page", async () => {
+  const answers = ["Hello Asha.", "Asha."];
+  routes["test/chat"] = () => ({ text: answers.shift(), truncated: false, elapsed_ms: 500 });
+  const user = await toPages();
+  const menu = within(screen.getByRole("navigation", { name: "Test pages" }));
+  await user.click(menu.getByRole("button", { name: /Conversation/ }));
+  await user.type(screen.getByLabelText("Message"), "I am Asha.{Enter}");
+  expect(await screen.findByText("Hello Asha.")).toBeVisible();
+  await user.click(menu.getByRole("button", { name: /Text and research/ }));
+  await user.click(menu.getByRole("button", { name: /Conversation/ }));
+  await user.type(screen.getByLabelText("Message"), "Who am I?{Shift>}{Enter}{/Shift}Really?");
+  await user.click(button("Send"));
+  expect(await screen.findByText("Asha.")).toBeVisible();
+  expect(calls.at(-1)?.body.messages).toEqual([
+    { role: "user", text: "I am Asha." },
+    { role: "model", text: "Hello Asha." },
+    { role: "user", text: "Who am I?\nReally?" },
+  ]);
+  await user.click(button("New chat"));
+  expect(screen.queryByText("Hello Asha.")).toBeNull();
+});
+
+test("a failed message comes back to the box to send again", async () => {
+  routes["test/chat"] = () => fail("quota_exceeded", "Used up.");
+  const user = await toPages();
+  await user.click(button("Chat"));
+  await user.type(screen.getByLabelText("Message"), "Hi{Enter}");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Used up.");
+  expect(screen.getByLabelText("Message")).toHaveValue("Hi");
+  routes["test/chat"] = () => ({ text: "Hello.", truncated: true, elapsed_ms: 500 });
+  await user.click(button("Send"));
+  expect(await screen.findByText(/Cut off/)).toBeVisible();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(calls.at(-1)?.body.messages).toHaveLength(1);
 });
 
 test("the Error button shows what was sent, the reply and the time, but never the key", async () => {

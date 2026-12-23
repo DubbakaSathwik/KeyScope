@@ -1,13 +1,27 @@
 """Request and response shapes."""
 
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, SecretStr, StringConstraints
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    SecretStr,
+    StringConstraints,
+    model_validator,
+)
 
 ProviderName = Literal["gemini", "nvidia"]
-CapabilityId = Literal["text", "vision", "imagegen", "videogen", "videoan", "audio", "pdf", "tools"]
+CapabilityId = Literal[
+    "text", "chat", "vision", "imagegen", "videogen", "videoan", "audio", "pdf", "tools"
+]
 Status = Literal["supported", "not_supported", "needs_paid_plan", "not_verified", "coming_later"]
 ImageType = Literal["image/png", "image/jpeg", "image/webp"]
+
+
+MAX_MESSAGES = 41
+MAX_CONVERSATION = 60_000
 
 
 def _clean_key(value: SecretStr) -> SecretStr:
@@ -54,6 +68,28 @@ class PromptRequest(ScanRequest):
 class VisionRequest(PromptRequest):
     image_base64: str = Field(min_length=1)
     mime_type: ImageType
+
+
+class ChatMessage(Strict):
+    role: Literal["user", "model"]
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40_000)]
+
+
+class ChatRequest(ScanRequest):
+    """The whole conversation so far. The server keeps none of it."""
+
+    messages: list[ChatMessage] = Field(min_length=1, max_length=MAX_MESSAGES)
+
+    @model_validator(mode="after")
+    def _takes_turns(self) -> Self:
+        for index, message in enumerate(self.messages):
+            if message.role != ("user" if index % 2 == 0 else "model"):
+                raise ValueError("messages must take turns, starting with the user")
+        if len(self.messages) % 2 == 0:
+            raise ValueError("the last message must come from the user")
+        if sum(len(message.text) for message in self.messages) > MAX_CONVERSATION:
+            raise ValueError("the conversation is too long")
+        return self
 
 
 class JudgeRequest(Strict):

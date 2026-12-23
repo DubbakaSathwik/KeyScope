@@ -8,6 +8,7 @@ import httpx
 
 from ..config import Settings
 from ..errors import AppError
+from ..schemas import ChatMessage
 from .base import ModelInfo, Picture, TextResult, call, provider_picture, read_json
 
 # The model list has no output types, so image models are recognised by name.
@@ -42,7 +43,7 @@ class Nvidia:
         models = read_json(response).get("data") or []
         return any(isinstance(item, dict) and item.get("id") == model for item in models)
 
-    async def chat(
+    async def complete(
         self,
         key: str,
         model: str,
@@ -68,7 +69,7 @@ class Nvidia:
 
     async def probe(self, key: str, model: str, picture: Picture | None = None) -> None:
         try:
-            await self.chat(
+            await self.complete(
                 key, model, _messages("Reply with OK.", picture), 16, self.settings.probe_timeout
             )
         except AppError as error:
@@ -84,10 +85,15 @@ class Nvidia:
     async def text(
         self, key: str, model: str, prompt: str, picture: Picture | None = None
     ) -> TextResult:
-        data = await self.chat(
+        data = await self.complete(
             key, model, _messages(prompt, picture), 4096, self.settings.text_timeout
         )
         return read_answer(data)
+
+    async def chat(self, key: str, model: str, messages: list[ChatMessage]) -> TextResult:
+        roles = {"user": "user", "model": "assistant"}
+        sent = [{"role": roles[item.role], "content": item.text} for item in messages]
+        return read_answer(await self.complete(key, model, sent, 4096, self.settings.text_timeout))
 
     async def image(self, key: str, model: str, prompt: str) -> Picture:
         response = await call(

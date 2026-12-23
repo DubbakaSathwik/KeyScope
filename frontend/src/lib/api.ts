@@ -167,6 +167,8 @@ export const api = {
   scan: (body: ScanRequest, signal?: AbortSignal) => post<ScanResult>("scan", body, { signal }),
   text: (body: Schemas["PromptRequest"], signal?: AbortSignal) =>
     post<TextResult>("test/text", body, { signal }),
+  chat: (body: Schemas["ChatRequest"], signal?: AbortSignal) =>
+    post<TextResult>("test/chat", body, { signal }),
   vision: (body: Schemas["VisionRequest"], signal?: AbortSignal) =>
     post<TextResult>("test/vision", body, { signal }),
   image: (body: Schemas["PromptRequest"], signal?: AbortSignal) =>

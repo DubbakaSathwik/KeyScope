@@ -44,7 +44,7 @@ async def _ask(
     if not settings.nvidia_api_key:
         raise AppError("judge_unavailable")
     try:
-        data = await nvidia.chat(
+        data = await nvidia.complete(
             settings.nvidia_api_key.get_secret_value(),
             model,
             [{"role": "system", "content": rules}, {"role": "user", "content": message}],

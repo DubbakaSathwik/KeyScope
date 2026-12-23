@@ -44,6 +44,7 @@ Newest wins. Owner decisions override the original product document and master p
 | D-25 | CodeQL instead of Semgrep, weekly | Built into GitHub and free while the repository is public |
 | D-26 | An Error button above the input shows each request, the provider's reply, status codes and times | Owner's request. Keys are removed on the server; the log lives in page memory only |
 | D-27 | Speech and music models do not open the text page | Found in the owner's live test: `gemini-3.8-flash-tts` replies with audio only |
+| D-28 | Conversation is its own page, open whenever text is. Up to 20 earlier exchanges or 60,000 characters go with each message; the oldest are left out first, with a note | Owner's request. The server keeps nothing, so the browser sends the history each time |
 
 ## Assumptions
 - The access code is long (at least 12 characters) and the owner changes it if it leaks.

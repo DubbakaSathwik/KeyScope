@@ -20,6 +20,7 @@ async def scan(provider: Provider, key: str, model: str) -> tuple[str, list[Capa
     info = await provider.describe(key, model)
     found: dict[CapabilityId, tuple[Status, str]] = {
         "text": ("not_supported", NOT_SUPPORTED),
+        "chat": ("not_supported", NOT_SUPPORTED),
         "vision": ("not_supported", NOT_SUPPORTED),
         "imagegen": ("not_supported", NOT_SUPPORTED),
     }
@@ -35,6 +36,7 @@ async def scan(provider: Provider, key: str, model: str) -> tuple[str, list[Capa
             found["vision"] = await _check_picture(provider, key, model)
         elif found["text"][0] == "needs_paid_plan":
             found["vision"] = ("not_verified", "Not checked, because text needs a paid plan.")
+    found["chat"] = found["text"]  # A conversation is text that takes turns.
     found |= {item: ("coming_later", LATER) for item in LATER_IDS}
     return info.display_name, [
         Capability(id=item, status=status, reason=reason)

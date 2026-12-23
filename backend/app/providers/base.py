@@ -9,7 +9,7 @@ from typing import Any, Protocol
 import httpx
 
 from ..errors import AppError
-from ..schemas import ImageType
+from ..schemas import ChatMessage, ImageType
 from ..trace import record
 
 MAX_IMAGE = 4 * 1024 * 1024
@@ -53,6 +53,8 @@ class Provider(Protocol):
     async def text(
         self, key: str, model: str, prompt: str, picture: Picture | None = None
     ) -> TextResult: ...
+
+    async def chat(self, key: str, model: str, messages: list[ChatMessage]) -> TextResult: ...
 
     async def image(self, key: str, model: str, prompt: str) -> Picture: ...
 
