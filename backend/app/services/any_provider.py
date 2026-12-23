@@ -203,7 +203,7 @@ def _judge(reply: httpx.Response, asked: bool) -> Outcome:
         if any(ENDING.search(name) and FILTERED.search(s) for name, s in _strings(data)):
             # A filtered picture often comes back plain black, so it is not shown.
             message = "The key works, but the provider's safety filter blocked this answer."
-            message += " Try a different message."
+            message += " Some filters block harmless messages too. Try another message or model."
             return Outcome("works", message, status, text.strip()[:40_000], None, [])
         return Outcome(
             "works" if asked else "unclear",
