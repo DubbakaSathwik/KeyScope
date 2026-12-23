@@ -92,8 +92,13 @@ async def find_address(host: str) -> str:
         found = await asyncio.get_running_loop().getaddrinfo(
             host, 443, family=socket.AF_INET, type=socket.SOCK_STREAM
         )
-    except (OSError, UnicodeError):
-        raise AppError("invalid_request", f"No site was found at {host}. Check it.") from None
+    except (OSError, UnicodeError) as error:
+        reason = str(error) or type(error).__name__
+        raise AppError(
+            "provider_error",
+            f"Keyscope could not look up {host}, so nothing was sent. Check the name, then this "
+            f"computer's internet connection, DNS or VPN. ({reason})",
+        ) from None
     addresses = [ipaddress.ip_address(item[4][0]) for item in found]
     if not addresses or any(not item.is_global or item.is_multicast for item in addresses):
         raise AppError("invalid_request", "Only public https addresses can be tested.")

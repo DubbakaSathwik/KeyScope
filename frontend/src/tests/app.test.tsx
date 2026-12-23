@@ -425,7 +425,7 @@ test("any provider: the example, key and model make one request, and only on req
   await user.selectOptions(screen.getByLabelText("Provider"), "any");
   await user.type(screen.getByLabelText("API key"), KEY);
   expect(screen.getByLabelText("Provider")).toHaveValue("any"); // Even for a known kind of key.
-  await user.click(screen.getByLabelText("cURL example"));
+  await user.click(screen.getByLabelText("Code example"));
   await user.paste(CURL);
   expect(screen.getByText(/Sends to api.example.com, with your key in the Auth/)).toBeVisible();
   expect(screen.getByLabelText("Model name")).toHaveAttribute("placeholder", "small");
@@ -459,13 +459,13 @@ test("any provider: a bad example is explained, and failures keep the form", asy
   const user = await toSetup();
   await user.selectOptions(screen.getByLabelText("Provider"), "any");
   await user.type(screen.getByLabelText("API key"), "sk-1");
-  await user.click(screen.getByLabelText("cURL example"));
+  await user.click(screen.getByLabelText("Code example"));
   await user.paste("const a = 1;");
-  expect(screen.getByText(/starts with the word curl/)).toBeVisible();
+  expect(screen.getByText(/No request was found/)).toBeVisible();
   await user.click(button("Test key"));
   expect(calls).toEqual([]);
-  await user.clear(screen.getByLabelText("cURL example"));
-  await user.click(screen.getByLabelText("cURL example"));
+  await user.clear(screen.getByLabelText("Code example"));
+  await user.click(screen.getByLabelText("Code example"));
   await user.paste(CURL.replace("/$ACCOUNT_ID", ""));
   await user.click(button("Test key"));
   expect(await screen.findByText(/Only public https/)).toBeVisible();

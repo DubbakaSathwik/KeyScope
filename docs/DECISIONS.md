@@ -51,6 +51,7 @@ Newest wins. Owner decisions override the original product document and master p
 | D-32 | Any provider is open to all visitors, with no access code. The cURL example is read in the browser by ordinary code and never run. JSON examples only: no forms, files or user names | Owner's decision: visitors use free keys at their own risk |
 | D-33 | The server calls only public https sites on port 443, at the exact IPv4 address it checked, with the certificate checked against the name. No redirects, no kept cookies or connections, and replies up to 8 MB | A visitor chooses the address, so it could otherwise be used to reach private systems |
 | D-34 | The result comes from the status code and a few common words. A plain GET is never called working | Providers report bad keys in different ways |
+| D-35 | Python, TypeScript and JavaScript are read as text by `frontend/src/lib/code.ts` and never run. It understands plain values, variables, simple functions, web calls (fetch, axios, requests, httpx) and common libraries whose address is known (OpenAI and compatible ones, Anthropic, Gemini, Cloudflare `env.AI.run`, Replicate). Anything it cannot read stops with a message instead of a guess | Owner's request. Running pasted code would let anyone control the server or page |
 
 ## Assumptions
 - The access code is long (at least 12 characters) and the owner changes it if it leaks.

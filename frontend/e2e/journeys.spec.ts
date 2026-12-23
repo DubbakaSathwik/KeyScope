@@ -202,7 +202,7 @@ test("a model is chosen from the key's own list", async ({ app }) => {
   await expect(app.button("Open test pages")).toBeVisible();
 });
 
-test("any provider: a cURL example tests a key, and private addresses are refused", async ({
+test("any provider: a code example tests a key, and private addresses are refused", async ({
   app,
 }) => {
   const { page } = app;
@@ -211,7 +211,7 @@ test("any provider: a cURL example tests a key, and private addresses are refuse
   await app.start();
   await page.getByLabel("Provider").selectOption("any");
   await page.getByLabel("API key").fill("sk-anything");
-  await page.getByLabel("cURL example").fill(curl("localhost"));
+  await page.getByLabel("Code example").fill(curl("localhost"));
   await app.button("Test key").click(); // The real server answers this one.
   await expect(page.getByText("Only public https addresses can be tested.")).toBeVisible();
   // The server reaches only public sites, so a provider's reply is made up here.
@@ -232,7 +232,7 @@ test("any provider: a cURL example tests a key, and private addresses are refuse
       },
     }),
   );
-  await page.getByLabel("cURL example").fill(curl("api.example.com"));
+  await page.getByLabel("Code example").fill(curl("api.example.com"));
   await app.button("Test key").click();
   await expect(page.getByRole("heading", { name: "Key works" })).toBeVisible();
   await expect(page.getByText("Hello from anywhere.")).toBeVisible();

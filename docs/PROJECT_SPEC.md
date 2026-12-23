@@ -44,6 +44,7 @@ Priority: M mandatory, I important.
 | REQ-030 | M | Audio page: a speech model says typed text; a text model answers questions about a recording (owner, 2026-12-23) |
 | REQ-031 | M | Show my models: list the key's models by what they do, on request, without running any (owner, 2026-12-23) |
 | REQ-032 | M | Any provider: test a key with a key, a model name and the provider's cURL example, without AI (owner, 2026-12-23) |
+| REQ-033 | M | Any provider also reads Shell, Python, TypeScript and JavaScript examples (owner, 2026-12-23) |
 
 ## Out of scope for this release
 Accounts, history, comparing keys, preset test cases, scoring media, video, PDF, tool use, more providers.

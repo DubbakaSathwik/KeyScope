@@ -190,7 +190,7 @@ def test_a_site_that_does_not_exist(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(socket, "getaddrinfo", lookup)
     with pytest.raises(AppError) as caught:
         asyncio.run(find_address("nope.example.com"))
-    assert "No site was found" in caught.value.message
+    assert "could not look up" in caught.value.message
 
 
 @pytest.mark.parametrize(

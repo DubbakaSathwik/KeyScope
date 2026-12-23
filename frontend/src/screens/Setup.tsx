@@ -13,7 +13,7 @@ export interface Entry {
   model: string;
   /** Set when the visitor chooses by hand. Otherwise the key decides. */
   provider: ProviderName | "any" | "";
-  /** The cURL example, for the "any" provider. */
+  /** The code example, for the "any" provider. */
   curl: string;
 }
 
@@ -91,7 +91,7 @@ export function Setup(props: Props) {
                 {label}
               </option>
             ))}
-            <option value="any">Any provider (paste a cURL example)</option>
+            <option value="any">Any provider (paste an example)</option>
           </select>
           <p className="m q" id="provider-hint">
             {detected && provider === detected

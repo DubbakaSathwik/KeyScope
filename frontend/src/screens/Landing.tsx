@@ -51,7 +51,7 @@ const FAQ = [
   ],
   [
     "Which providers work?",
-    "Gemini and NVIDIA have full test pages. For any other provider, paste its cURL example to check a key.",
+    "Gemini and NVIDIA have full test pages. For any other provider, paste one of its code examples to check a key.",
   ],
   [
     "Will testing cost money?",

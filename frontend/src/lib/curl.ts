@@ -3,8 +3,8 @@
 /** Marks where the key goes. The server puts the real key there. */
 export const KEY_MARK = "KEYSCOPE_KEY_HERE";
 
-type Json = string | number | boolean | null | Json[] | { [name: string]: Json };
-type Body = { [name: string]: Json };
+export type Json = string | number | boolean | null | Json[] | { [name: string]: Json };
+export type Body = { [name: string]: Json };
 type Path = (string | number)[];
 
 export interface Example {
@@ -53,7 +53,7 @@ function split(text: string): string[] {
     } else if (/\s/.test(char)) {
       if (word !== null) words.push(word);
       word = null;
-    } else if (word === null && /[|>;&]/.test(char)) {
+    } else if (/[)`]/.test(char) || (word === null && /[|>;&]/.test(char))) {
       break; // The rest belongs to another command.
     } else word = (word ?? "") + char;
     i += 1;
@@ -66,7 +66,8 @@ const DATA = ["-d", "--data", "--data-raw", "--data-binary", "--data-ascii", "--
 const SKIP_NEXT = ["-o", "--output", "-w", "--write-out", "-m", "--max-time", "-A", "-e"];
 
 export function readCurl(text: string): Example {
-  const at = text.search(/\bcurl(\.exe)?\s/);
+  const line = /^\s*(?:[$>%]\s+)?(?=curl(\.exe)?\s)/m.exec(text);
+  const at = line ? line.index + line[0].length : text.search(/\bcurl(\.exe)?\s/);
   if (at < 0) throw new ExampleProblem("Paste a cURL example. It starts with the word curl.");
   // Data can also come as a block of lines between two markers.
   const command = text
@@ -102,25 +103,54 @@ export function readCurl(text: string): Example {
     else if (!word.startsWith("-") && !url) url = word;
   }
   if (!url) throw new ExampleProblem("No address was found in the example.");
-  if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
   method ||= data === null ? "GET" : "POST";
-  if (method !== "GET" && method !== "POST")
-    throw new ExampleProblem(`Only GET and POST examples work here, not ${method}.`);
-  return placeKey({ method, url: url.replace(/#.*$/, ""), headers, body: readBody(data) });
+  const example = finish({ method, url, headers, data });
+  // Values set on earlier lines, such as MODEL="name".
+  const values: Record<string, string> = {};
+  for (const [, name, , value] of text
+    .slice(0, at)
+    .matchAll(/^\s*(?:export\s+)?([A-Za-z_]\w*)=(["']?)([^\n]*?)\2\s*$/gm))
+    if (value && !/^(<.*>|your[ _-].*|x{3,}|.*\.\.\.)$|\$/i.test(value)) values[name!] = value;
+  return fill(example, (name) => values[name] ?? "");
 }
 
-function readBody(data: string | null): Body | null {
-  if (!data?.trim()) return null;
+interface Found {
+  method: string;
+  url: string;
+  headers: Record<string, string>;
+  data: Json;
+}
+
+/** The last steps, the same for every language. */
+export function finish({ method, url, headers, data }: Found): Example {
+  const verb = method.toUpperCase();
+  if (verb !== "GET" && verb !== "POST")
+    throw new ExampleProblem(`Only GET and POST examples work here, not ${verb}.`);
+  const address = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+  return placeKey({
+    method: verb,
+    url: address.replace(/#.*$/, ""),
+    headers,
+    body: typeof data === "string" ? parseBody(data) : cleanBody(data),
+  });
+}
+
+function parseBody(data: string): Body | null {
+  if (!data.trim()) return null;
   if (data.startsWith("@"))
     throw new ExampleProblem("This example reads a file. Choose one that shows the JSON itself.");
-  let body: Json;
   try {
-    body = JSON.parse(data) as Json;
-  } catch {
+    return cleanBody(JSON.parse(data) as Json);
+  } catch (error) {
+    if (error instanceof ExampleProblem) throw error;
     throw new ExampleProblem(
       "The JSON in this example is not valid. Copy the whole example again.",
     );
   }
+}
+
+function cleanBody(body: Json): Body | null {
+  if (body === null) return null;
   if (!body || typeof body !== "object" || Array.isArray(body))
     throw new ExampleProblem("The JSON in this example must start with {.");
   // The answer is read in one piece, so it is asked for in one piece.

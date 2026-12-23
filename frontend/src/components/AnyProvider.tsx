@@ -9,11 +9,11 @@ import {
   complete,
   messageOf,
   modelOf,
-  readCurl,
   takesModel,
   withModel,
   type Example,
 } from "@/lib/curl";
+import { readExample } from "@/lib/code";
 
 const TITLE: Record<AnyResult["verdict"], string> = {
   works: "Key works",
@@ -39,7 +39,7 @@ interface Props {
 function read(text: string): { example?: Example; problem?: string } {
   if (!text.trim()) return {};
   try {
-    return { example: readCurl(text) };
+    return { example: readExample(text) };
   } catch (error) {
     if (error instanceof ExampleProblem) return { problem: error.message };
     return { problem: "This example could not be read. Copy the whole example again." };
@@ -54,7 +54,7 @@ function whereTo(example: Example): string {
   return `Sends to ${host}, with your key in ${example.url.includes(KEY_MARK) || header ? place : "the message"}.`;
 }
 
-/** Tests a key with any provider, from its own cURL example. */
+/** Tests a key with any provider, from its own code example. */
 export function AnyProvider({ apiKey, model, curl, onCurl, onModel, onToast }: Props) {
   const { example, problem } = useMemo(() => read(curl), [curl]);
   const [message, setMessage] = useState<string | null>(null);
@@ -71,8 +71,8 @@ export function AnyProvider({ apiKey, model, curl, onCurl, onModel, onToast }: P
 
   async function run() {
     if (!apiKey.trim()) return onToast("Add your key first");
-    if (!curl.trim()) return onToast("Paste a cURL example first");
-    if (!example) return onToast("Fix the cURL example first");
+    if (!curl.trim()) return onToast("Paste an example first");
+    if (!example) return onToast("Fix the example first");
     const missing = names.find((name) => !blanks[name]?.trim());
     if (missing) return onToast(`Fill in ${missing} first`);
     const current = new AbortController();
@@ -104,7 +104,7 @@ export function AnyProvider({ apiKey, model, curl, onCurl, onModel, onToast }: P
       {example && model.trim() && !takesModel(example) && (
         <p className="m q">This example has no place for a model name, so it is not used.</p>
       )}
-      <label htmlFor="curl">cURL example</label>
+      <label htmlFor="curl">Code example</label>
       <textarea
         id="curl"
         className="in min-h-[160px] resize-y font-mono text-[13px]"
@@ -123,7 +123,7 @@ export function AnyProvider({ apiKey, model, curl, onCurl, onModel, onToast }: P
       <p className="m q" id="curl-hint">
         {example
           ? whereTo(example)
-          : "Copy it from the provider's documentation. It is read here, never run."}
+          : "Copy a cURL, Shell, Python, TypeScript or JavaScript example from the provider. It is read here, never run."}
       </p>
       {problem && <p className="alert">{problem}</p>}
       {names.map((name) => (
