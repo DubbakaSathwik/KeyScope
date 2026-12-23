@@ -46,6 +46,9 @@ BAD_KEY = re.compile(
     re.I,
 )
 NO_CREDIT = re.compile(r"insufficient|billing|credits?\b|quota|payment|balance", re.I)
+# How providers say that their safety filter stopped an answer.
+ENDING = re.compile(r"^(finish|stop|block)_?reason$", re.I)
+FILTERED = re.compile(r"filter|safety|prohibited|blocked|moderat|refusal", re.I)
 MEDIA_START = ("iVBORw0KGgo", "/9j/", "UklGR", "SUQz", "T2dnUw", "ZkxhQ")
 MEDIA_LINK = re.compile(r"\.(png|jpe?g|webp|gif|mp3|wav|ogg|flac|m4a|mp4|webm)$", re.I)
 MEDIA_NAME = re.compile(r"url|image|video|audio|output", re.I)
@@ -197,6 +200,11 @@ def _judge(reply: httpx.Response, asked: bool) -> Outcome:
     if 200 <= status < 300 and not failed:
         found = _file(raw) or next((m for _, s in _strings(data) if (m := _media(s))), None)
         text = _words(data) if data is not None else ("" if found else said)
+        if any(ENDING.search(name) and FILTERED.search(s) for name, s in _strings(data)):
+            # A filtered picture often comes back plain black, so it is not shown.
+            message = "The key works, but the provider's safety filter blocked this answer."
+            message += " Try a different message."
+            return Outcome("works", message, status, text.strip()[:40_000], None, [])
         return Outcome(
             "works" if asked else "unclear",
             "The provider accepted this key and answered."

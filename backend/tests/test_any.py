@@ -254,3 +254,22 @@ def test_a_plain_page_does_not_prove_the_key(client: TestClient, fake: FakeProvi
     fake.on("/v1/models", httpx.Response(200, json={"data": []}))
     url = "https://api.example.com/v1/models"
     assert send(client, method="GET", url=url, body=None).json()["verdict"] == "unclear"
+
+
+@pytest.mark.parametrize(
+    ("data", "blocked"),
+    [
+        ({"artifacts": [{"base64": PNG, "finishReason": "CONTENT_FILTERED"}]}, True),
+        ({"choices": [{"message": {"content": ""}, "finish_reason": "content_filter"}]}, True),
+        ({"promptFeedback": {"blockReason": "SAFETY"}}, True),
+        ({"artifacts": [{"base64": PNG, "finishReason": "SUCCESS"}]}, False),
+    ],
+)
+def test_a_filtered_answer_is_explained(
+    client: TestClient, fake: FakeProviders, data: Any, blocked: bool
+) -> None:
+    fake.on("/v1/chat", httpx.Response(200, json=data))
+    reply = send(client).json()
+    assert reply["verdict"] == "works"
+    assert ("safety filter" in reply["message"]) is blocked
+    assert (reply["media_base64"] is None) is blocked
