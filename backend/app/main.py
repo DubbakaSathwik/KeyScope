@@ -27,7 +27,9 @@ FIELDS = {
     "prompt": "prompt",
     "messages": "conversation",
     "image_base64": "image",
-    "mime_type": "image type",
+    "audio_base64": "recording",
+    "voice": "voice",
+    "mime_type": "file type",
     "question": "question",
     "answer": "answer",
 }

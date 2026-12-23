@@ -21,9 +21,9 @@ from .errors import AppError
 log = logging.getLogger("keyscope")
 
 MAX_BODY = 384 * 1024
-MAX_IMAGE_BODY = 6 * 1024 * 1024
+MAX_FILE_BODY = 6 * 1024 * 1024
 BODY_TIMEOUT = 60.0
-IMAGE_PATHS = {"/api/v1/test/vision", "/api/v1/test/image"}
+FILE_PATHS = {f"/api/v1/test/{name}" for name in ("vision", "image", "speech", "listen")}
 WINDOW = 60.0
 
 
@@ -77,8 +77,8 @@ class Limits:
         self.wrong_code = RateLimiter(5)
 
 
-class ImageSlots:
-    """Images are held in memory while a provider works, so only a few may run at once.
+class FileSlots:
+    """Images and audio are held in memory while a provider works, so only a few may run at once.
 
     The rest wait before their upload is read. Without this, many large photos at the
     same moment exhaust a small server's memory and stop it for everyone.
@@ -93,14 +93,14 @@ class ImageSlots:
     @asynccontextmanager
     async def hold(self, visitor: str) -> AsyncIterator[None]:
         if self.visitors[visitor] >= self.per_visitor:
-            raise AppError("rate_limited", "Your last images are still running. Wait for them.")
+            raise AppError("rate_limited", "Your last requests are still running. Wait for them.")
         self.visitors[visitor] += 1
         try:
             try:
                 await asyncio.wait_for(self.free.acquire(), self.wait)
             except TimeoutError:
                 raise AppError(
-                    "rate_limited", "Many images are running. Try again in a minute."
+                    "rate_limited", "Many large requests are running. Try again in a minute."
                 ) from None
             try:
                 yield
@@ -163,7 +163,7 @@ def site_policy(static_dir: Path) -> str:
     scripts = " ".join(["'self'", *sorted(hashes)])
     return (
         f"default-src 'none'; script-src {scripts}; style-src 'self' 'unsafe-inline'; "
-        "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; "
+        "img-src 'self' data: blob:; media-src data:; font-src 'self'; connect-src 'self'; "
         "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     )
 
@@ -186,7 +186,7 @@ class ProtectionMiddleware:
         self.policy = policy
         self.production = production
         self.known_paths = known_paths
-        self.images = ImageSlots()
+        self.files = FileSlots()
         self.warned = False
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -210,9 +210,9 @@ class ProtectionMiddleware:
                 visitor = visitor_address(scope, self.trusted_header)
                 self._warn_if_untrusted(scope)
                 self.limits.api.check(visitor)
-                if path in IMAGE_PATHS:
-                    async with self.images.hold(visitor):
-                        receive = await self._read_body(scope, receive, MAX_IMAGE_BODY)
+                if path in FILE_PATHS:
+                    async with self.files.hold(visitor):
+                        receive = await self._read_body(scope, receive, MAX_FILE_BODY)
                         await self.app(scope, receive, send_with_headers)
                     return
                 receive = await self._read_body(scope, receive, MAX_BODY)

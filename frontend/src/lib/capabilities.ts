@@ -42,10 +42,28 @@ export const PAGES: Record<PageId, PageInfo> = {
   },
   videogen: page("Video generation", "Describe a short clip and play what comes back."),
   videoan: page("Video analysis", "Add a short clip and ask about what happens in it."),
-  audio: page("Audio", "Turn text into speech, or a recording into text."),
+  audio: {
+    name: "Audio",
+    about: "Add a recording and ask about it, or get it written down.",
+    action: "Send",
+    hint: "Ask about the recording",
+    sample: "Write down what is said in this recording.",
+  },
   pdf: page("PDF", "Add a document and ask for a summary, a date or a detail."),
   tools: page("Tool use", "Ask something that needs a tool and see the call the model chooses."),
 };
+
+/** The Audio page for models that speak instead of listen. */
+const SPEAK: PageInfo = {
+  name: "Audio",
+  about: 'Type text and hear the model say it. You can also say how: "Say cheerfully: hello".',
+  action: "Speak",
+  hint: "Type what to say",
+  sample: "Welcome to Keyscope.",
+};
+
+export const pageFor = (item: Capability): PageInfo =>
+  item.mode === "speak" ? SPEAK : PAGES[item.id];
 
 function page(name: string, about: string): PageInfo {
   return { name, about, action: "", hint: "", sample: "" };

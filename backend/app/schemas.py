@@ -18,6 +18,9 @@ CapabilityId = Literal[
 ]
 Status = Literal["supported", "not_supported", "needs_paid_plan", "not_verified", "coming_later"]
 ImageType = Literal["image/png", "image/jpeg", "image/webp"]
+AudioType = Literal["audio/mpeg", "audio/wav", "audio/ogg", "audio/flac", "audio/mp4"]
+Voice = Literal["Kore", "Puck", "Zephyr", "Charon", "Fenrir", "Leda", "Orus", "Aoede"]
+ModelKind = Literal["text", "image", "speech", "other"]
 
 
 MAX_MESSAGES = 41
@@ -55,9 +58,12 @@ class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
 
-class ScanRequest(Strict):
+class KeyRequest(Strict):
     provider: ProviderName
     api_key: ApiKey
+
+
+class ScanRequest(KeyRequest):
     model: ModelName
 
 
@@ -68,6 +74,18 @@ class PromptRequest(ScanRequest):
 class VisionRequest(PromptRequest):
     image_base64: str = Field(min_length=1)
     mime_type: ImageType
+
+
+class SpeechRequest(ScanRequest):
+    """Short on purpose: a minute of speech is already about 4 MB."""
+
+    prompt: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1_000)]
+    voice: Voice = "Kore"
+
+
+class ListenRequest(PromptRequest):
+    audio_base64: str = Field(min_length=1)
+    mime_type: AudioType
 
 
 class ChatMessage(Strict):
@@ -118,6 +136,8 @@ class Capability(BaseModel):
     id: CapabilityId
     status: Status
     reason: str
+    # Audio only: the model speaks the visitor's text, or listens to their recording.
+    mode: Literal["speak", "listen"] | None = None
 
 
 class ScanResponse(BaseModel):
@@ -139,6 +159,24 @@ class ImageResponse(BaseModel):
     image_base64: str
     mime_type: ImageType
     elapsed_ms: int
+    calls: list[ProviderCall]
+
+
+class AudioResponse(BaseModel):
+    audio_base64: str
+    mime_type: AudioType
+    elapsed_ms: int
+    calls: list[ProviderCall]
+
+
+class ModelItem(BaseModel):
+    id: str
+    name: str
+    kind: ModelKind
+
+
+class ModelsResponse(BaseModel):
+    models: list[ModelItem]
     calls: list[ProviderCall]
 
 

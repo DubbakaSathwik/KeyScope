@@ -25,7 +25,7 @@ ErrorCode = Literal[
 
 ERRORS: dict[ErrorCode, tuple[int, str]] = {
     "invalid_request": (422, "Something in the request is not valid."),
-    "too_large": (413, "That is too large. Images can be up to 4 MB."),
+    "too_large": (413, "That is too large. Files can be up to 4 MB."),
     "invalid_key": (400, "The provider did not accept this key. Check it and try again."),
     "model_not_found": (404, "The provider does not know this model. Check the exact name."),
     "unsupported": (400, "This model does not support that kind of request."),

@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { TopBar } from "@/components/Brand";
 import { Helper } from "@/components/Helper";
+import { ModelList } from "@/components/ModelList";
 import type { ApiError, ProviderName } from "@/lib/api";
 import { PROVIDER_LABEL, detectProvider } from "@/lib/provider";
 
@@ -105,14 +106,21 @@ export function Setup(props: Props) {
             placeholder={provider === "nvidia" ? "maker/model-name" : "Type the model name"}
             aria-invalid={problem?.code === "model_not_found"}
           />
+          <ModelList
+            key={`${provider} ${entry.apiKey}`}
+            apiKey={entry.apiKey}
+            provider={provider}
+            model={entry.model}
+            onPick={(model) => onChange({ model })}
+          />
           <button className="b" onClick={onScan}>
             Scan model
           </button>
           <div className="note">
             <b>Before you scan</b>
             <p className="q">
-              Copy the model name exactly as your provider writes it. A scan sends a few small
-              checks and never generates images or video.
+              Choose a model from your list, or type its name exactly. A scan sends a few small
+              checks and never makes images, speech or video.
             </p>
           </div>
         </div>

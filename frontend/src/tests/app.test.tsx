@@ -342,3 +342,66 @@ test("a failed scan offers the Error button, and clearing the session empties it
   await user.click(button("Open app"));
   expect(screen.queryByRole("button", { name: /^Error/ })).toBeNull();
 });
+
+const withAudio = (mode: "speak" | "listen", status: string) => {
+  const scan = scanned("supported", "supported", "not_supported");
+  const item = { id: "audio", status, reason: "Not tried yet.", mode };
+  return {
+    ...scan,
+    capabilities: scan.capabilities.map((old) => (old.id === "audio" ? item : old)),
+  };
+};
+
+test("a speech model gets a voice choice and a player, and keeps its cost note", async () => {
+  routes.scan = () => withAudio("speak", "not_verified");
+  routes["test/speech"] = () => ({ audio_base64: "UklG", mime_type: "audio/wav", elapsed_ms: 900 });
+  const user = await toPages();
+  await user.click(button(/^Audio/));
+  await user.selectOptions(screen.getByLabelText("Voice"), "Puck");
+  await user.type(screen.getByLabelText("Prompt"), "Hello");
+  await user.click(button("Try it"));
+  const player = await screen.findByLabelText("Speech made by the model");
+  expect(player).toHaveAttribute("src", "data:audio/wav;base64,UklG");
+  expect(calls.at(-1)?.body).toMatchObject({ prompt: "Hello", voice: "Puck" });
+  expect(screen.getByText("This can cost money")).toBeVisible();
+  expect(button("Speak")).toBeVisible();
+});
+
+test("a listening model needs a recording", async () => {
+  routes.scan = () => withAudio("listen", "supported");
+  routes["test/listen"] = () => ({ text: "A tone.", truncated: false, elapsed_ms: 900 });
+  const user = await toPages();
+  await user.click(button(/^Audio/));
+  await user.type(screen.getByLabelText("Prompt"), "What is it?");
+  await user.click(button("Send"));
+  expect(screen.getByText("Add a recording first")).toBeInTheDocument();
+  await user.upload(screen.getByLabelText("Choose a recording"), new File(["hey"], "a.mp3"));
+  await screen.findByText("a.mp3");
+  await user.click(button("Send"));
+  expect(await screen.findByText("A tone.")).toBeVisible();
+  expect(calls.at(-1)?.body).toMatchObject({ audio_base64: "aGV5", mime_type: "audio/mpeg" });
+});
+
+test("models are listed on request, by what they do, and a new key clears the list", async () => {
+  routes.models = () => ({
+    models: [
+      { id: "gemini-a", name: "A", kind: "text" },
+      { id: "gemini-a-tts", name: "A TTS", kind: "speech" },
+    ],
+  });
+  const user = await toSetup();
+  expect(button("Show my models")).toBeDisabled();
+  await user.type(screen.getByLabelText("API key"), KEY);
+  expect(calls).toEqual([]);
+  await user.click(button("Show my models"));
+  await user.selectOptions(await screen.findByLabelText("Your models"), "gemini-a");
+  expect(screen.getByLabelText("Model name")).toHaveValue("gemini-a");
+  expect(within(screen.getByRole("group", { name: "Speech" })).getAllByRole("option")).toHaveLength(
+    1,
+  );
+  expect(calls).toEqual([
+    expect.objectContaining({ path: "models", body: { provider: "gemini", api_key: KEY } }),
+  ]);
+  await user.type(screen.getByLabelText("API key"), "x");
+  expect(screen.queryByLabelText("Your models")).toBeNull();
+});

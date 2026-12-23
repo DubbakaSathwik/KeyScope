@@ -1,11 +1,52 @@
-export const MAX_IMAGE = 4 * 1024 * 1024;
-export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
-export type ImageType = (typeof IMAGE_TYPES)[number];
+import type { components } from "./api-types";
+
+type Schemas = components["schemas"];
+export type ImageType = Schemas["VisionRequest"]["mime_type"];
+export type AudioType = Schemas["ListenRequest"]["mime_type"];
+export type FileKind = "image" | "audio";
+
+const MAX_FILE = 4 * 1024 * 1024;
+
+/* Browsers name audio types differently, so files are known by their ending.
+   The server checks what is really inside. */
+const TYPES: Record<FileKind, Record<string, ImageType | AudioType>> = {
+  image: { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" },
+  audio: {
+    mp3: "audio/mpeg",
+    wav: "audio/wav",
+    m4a: "audio/mp4",
+    ogg: "audio/ogg",
+    flac: "audio/flac",
+  },
+};
+
+export const FILE_TEXT: Record<
+  FileKind,
+  { drop: string; kinds: string; label: string; wrong: string }
+> = {
+  image: {
+    drop: "Drop an image here",
+    kinds: "PNG, JPG or WEBP",
+    label: "Choose an image",
+    wrong: "Use a PNG, JPG or WEBP image",
+  },
+  audio: {
+    drop: "Drop a recording here",
+    kinds: "MP3, WAV, M4A, OGG or FLAC",
+    label: "Choose a recording",
+    wrong: "Use an MP3, WAV, M4A, OGG or FLAC recording",
+  },
+};
+
+export const accepts = (kind: FileKind) =>
+  Object.keys(TYPES[kind])
+    .map((ending) => `.${ending}`)
+    .join(",");
 
 export interface Picked {
   name: string;
   size: string;
-  type: ImageType;
+  type: ImageType | AudioType;
   base64: string;
 }
 
@@ -14,11 +55,11 @@ export const sizeText = (bytes: number) =>
     ? `${(bytes / 1048576).toFixed(1)} MB`
     : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
-/** Returns the picture, or a message that says why it cannot be used. */
-export async function readPicture(file: File): Promise<Picked | string> {
-  const type = IMAGE_TYPES.find((known) => known === file.type);
-  if (!type) return "Use a PNG, JPG or WEBP image";
-  if (file.size > MAX_IMAGE) return "Images can be up to 4 MB";
+/** Returns the file, or a message that says why it cannot be used. */
+export async function readFile(file: File, kind: FileKind): Promise<Picked | string> {
+  const type = TYPES[kind][file.name.split(".").at(-1)?.toLowerCase() ?? ""];
+  if (!type) return FILE_TEXT[kind].wrong;
+  if (file.size > MAX_FILE) return "Files can be up to 4 MB";
   const url = await new Promise<string | null>((resolve) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));

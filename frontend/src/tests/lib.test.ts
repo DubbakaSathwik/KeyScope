@@ -3,7 +3,7 @@ import { ApiError, api, resetContact, watchWaking, type Capability } from "@/lib
 import { hideModel } from "@/lib/blind";
 import { afterRun, firstOpenPage } from "@/lib/capabilities";
 import { toMessages } from "@/lib/chat";
-import { readPicture } from "@/lib/file";
+import { readFile } from "@/lib/file";
 import { detectProvider } from "@/lib/provider";
 import { lastModel, rememberModel } from "@/lib/storage";
 
@@ -72,13 +72,19 @@ test("stored values that were tampered with are ignored", () => {
 });
 
 test("pictures are checked before upload", async () => {
-  expect(await readPicture(new File(["x"], "a.svg", { type: "image/svg+xml" }))).toMatch(/PNG/);
+  expect(await readFile(new File(["x"], "a.svg", { type: "image/svg+xml" }), "image")).toMatch(
+    /PNG/,
+  );
   const big = new File([new Uint8Array(4 * 1024 * 1024 + 1)], "a.png", { type: "image/png" });
-  expect(await readPicture(big)).toMatch(/4 MB/);
-  expect(await readPicture(new File(["hey"], "a.png", { type: "image/png" }))).toMatchObject({
+  expect(await readFile(big, "image")).toMatch(/4 MB/);
+  expect(await readFile(new File(["hey"], "a.png", { type: "image/png" }), "image")).toMatchObject({
     base64: "aGV5",
     size: "1 KB",
   });
+  // Browsers disagree about audio types, so the ending decides.
+  const note = new File(["hey"], "Note.M4A", { type: "audio/x-m4a" });
+  expect(await readFile(note, "audio")).toMatchObject({ type: "audio/mp4" });
+  expect(await readFile(note, "image")).toMatch(/PNG/);
 });
 
 test("server errors keep their code and message", async () => {

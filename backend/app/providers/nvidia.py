@@ -8,15 +8,21 @@ import httpx
 
 from ..config import Settings
 from ..errors import AppError
-from ..schemas import ChatMessage
-from .base import ModelInfo, Picture, TextResult, call, provider_picture, read_json
+from ..schemas import ChatMessage, ModelItem, ModelKind, Voice
+from .base import Media, ModelInfo, TextResult, call, provider_picture, read_json
 
 # The model list has no output types, so image models are recognised by name.
 IMAGE_MODEL = re.compile(r"flux|stable-diffusion|sdxl|qwen-image|/sana|bria|consistory", re.I)
 
 
+NOT_CHAT = re.compile(
+    r"embed|clip|rerank|retriev|guard|safety|detector|gliner|parse|reward|translate|deci", re.I
+)
+
+
 class Nvidia:
     label = "NVIDIA"
+    takes_audio = False
 
     def __init__(self, http: httpx.AsyncClient, settings: Settings) -> None:
         self.http = http
@@ -32,7 +38,7 @@ class Nvidia:
         images = bool(IMAGE_MODEL.search(model))
         return ModelInfo(display_name=model, can_chat=not images, makes_images=images)
 
-    async def _is_listed(self, key: str, model: str) -> bool:
+    async def _list(self, key: str) -> list[str]:
         response = await call(
             self.http,
             "GET",
@@ -40,8 +46,29 @@ class Nvidia:
             headers={"Authorization": f"Bearer {key}"},
             timeout=self.settings.probe_timeout,
         )
-        models = read_json(response).get("data") or []
-        return any(isinstance(item, dict) and item.get("id") == model for item in models)
+        if response.status_code != 200:
+            raise nvidia_error(response)
+        items = read_json(response).get("data") or []
+        return [str(item.get("id") or "") for item in items if isinstance(item, dict)]
+
+    async def _is_listed(self, key: str, model: str) -> bool:
+        try:
+            return model in await self._list(key)
+        except AppError:
+            return False
+
+    async def models(self, key: str) -> list[ModelItem]:
+        """The list covers chat models. NVIDIA shows it to anyone, so it does not test the key."""
+        found = []
+        for name in sorted({name for name in await self._list(key) if name}):
+            kind: ModelKind = "other" if NOT_CHAT.search(name) else "text"
+            found.append(
+                ModelItem(id=name, name=name, kind="image" if IMAGE_MODEL.search(name) else kind)
+            )
+        return found
+
+    async def speech(self, key: str, model: str, prompt: str, voice: Voice) -> Media:
+        raise AppError("unsupported", "Keyscope makes speech with Gemini models only.")
 
     async def complete(
         self,
@@ -67,10 +94,10 @@ class Nvidia:
             raise nvidia_error(response)
         return read_json(response)
 
-    async def probe(self, key: str, model: str, picture: Picture | None = None) -> None:
+    async def probe(self, key: str, model: str, media: Media | None = None) -> None:
         try:
             await self.complete(
-                key, model, _messages("Reply with OK.", picture), 16, self.settings.probe_timeout
+                key, model, _messages("Reply with OK.", media), 16, self.settings.probe_timeout
             )
         except AppError as error:
             # Listed but not reachable by chat, such as an embedding model.
@@ -83,10 +110,10 @@ class Nvidia:
             raise
 
     async def text(
-        self, key: str, model: str, prompt: str, picture: Picture | None = None
+        self, key: str, model: str, prompt: str, media: Media | None = None
     ) -> TextResult:
         data = await self.complete(
-            key, model, _messages(prompt, picture), 4096, self.settings.text_timeout
+            key, model, _messages(prompt, media), 4096, self.settings.text_timeout
         )
         return read_answer(data)
 
@@ -95,7 +122,7 @@ class Nvidia:
         sent = [{"role": roles[item.role], "content": item.text} for item in messages]
         return read_answer(await self.complete(key, model, sent, 4096, self.settings.text_timeout))
 
-    async def image(self, key: str, model: str, prompt: str) -> Picture:
+    async def image(self, key: str, model: str, prompt: str) -> Media:
         response = await call(
             self.http,
             "POST",
@@ -114,10 +141,10 @@ class Nvidia:
         return provider_picture(first.get("base64") or data.get("image"))
 
 
-def _messages(prompt: str, picture: Picture | None) -> list[dict[str, Any]]:
-    if not picture:
+def _messages(prompt: str, media: Media | None) -> list[dict[str, Any]]:
+    if not media:
         return [{"role": "user", "content": prompt}]
-    url = f"data:{picture.mime_type};base64,{picture.data}"
+    url = f"data:{media.mime_type};base64,{media.data}"
     parts = [{"type": "text", "text": prompt}, {"type": "image_url", "image_url": {"url": url}}]
     return [{"role": "user", "content": parts}]
 

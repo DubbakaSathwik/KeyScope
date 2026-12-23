@@ -13,7 +13,7 @@ const STEPS = [
 const WHO = [
   ["For students", "Check a free key before your project depends on it."],
   ["For builders", "See what a model can do before choosing it."],
-  ["For the curious", "Try text and image features without writing code."],
+  ["For the curious", "Try text, image and audio features without writing code."],
 ] as const;
 
 const FEATURES = [
@@ -22,7 +22,7 @@ const FEATURES = [
   ["Image generation", "Describe a scene and view what comes back."],
   ["Video generation", "Write a prompt and play the clip.", "later"],
   ["Video analysis", "Add a clip and ask what happens in it.", "later"],
-  ["Audio", "Turn text into speech, or speech into text.", "later"],
+  ["Audio", "Turn text into speech, or a recording into text."],
   ["PDF", "Add a document and ask for a summary or a detail.", "later"],
   ["Tool use", "See which function the model decides to call.", "later"],
 ] as const;
@@ -43,7 +43,7 @@ const FAQ = [
   ],
   [
     "What works today?",
-    "Scanning, text, image analysis and image generation. Video, audio, PDF and tool use come later.",
+    "Scanning, text, conversation, image analysis, image generation and audio. Video, PDF and tool use come later.",
   ],
   [
     "Is my API key stored?",
@@ -52,7 +52,7 @@ const FAQ = [
   ["Which providers work?", "Gemini and NVIDIA. Others follow one at a time."],
   [
     "Will testing cost money?",
-    "It can. Calls are billed by your provider to your key. Image generation usually costs the most.",
+    "It can. Calls are billed by your provider to your key. Images and speech usually cost the most.",
   ],
   [
     "Why are some pages locked?",

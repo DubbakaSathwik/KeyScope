@@ -1,5 +1,7 @@
 """Google Gemini, through the Generative Language API."""
 
+import base64
+import binascii
 import re
 from typing import Any
 from urllib.parse import quote
@@ -8,8 +10,18 @@ import httpx
 
 from ..config import Settings
 from ..errors import AppError
-from ..schemas import ChatMessage
-from .base import ModelInfo, Picture, TextResult, call, provider_picture, read_json
+from ..schemas import ChatMessage, ModelItem, ModelKind, Voice
+from .base import (
+    AUDIO_ONLY,
+    Media,
+    ModelInfo,
+    TextResult,
+    audio_type,
+    call,
+    provider_picture,
+    read_json,
+    to_wav,
+)
 
 BLOCKED = {
     "SAFETY",
@@ -24,12 +36,16 @@ BLOCKED = {
 NO_FREE_QUOTA = re.compile(r"limit: 0(?![\d.])")
 BILLING = re.compile(r"billed users|enable billing|paid plan|billing account", re.I)
 IMAGE_MODEL = re.compile(r"image|banana", re.I)
-AUDIO_MODEL = re.compile(r"(^|-)tts(-|$)|native-audio|^lyria", re.I)
-AUDIO_ONLY = "This model replies with audio, not text."
+SPEECH_MODEL = re.compile(r"(^|-)tts(-|$)", re.I)
+OTHER_AUDIO = re.compile(r"native-audio|^lyria", re.I)
+NOT_CHAT = re.compile(r"embed|aqa|veo|-live|computer-use|deep-research", re.I)
+RATE = re.compile(r"rate=(\d{4,6})")
+CHANNELS = re.compile(r"channels=([12])")
 
 
 class Gemini:
     label = "Gemini"
+    takes_audio = True
 
     def __init__(self, http: httpx.AsyncClient, settings: Settings) -> None:
         self.http = http
@@ -57,12 +73,14 @@ class Gemini:
         data = read_json(response)
         methods = data.get("supportedGenerationMethods") or []
         can_generate = "generateContent" in methods
-        audio = can_generate and bool(AUDIO_MODEL.search(model))
+        speaks = can_generate and bool(SPEECH_MODEL.search(model))
+        audio = speaks or (can_generate and bool(OTHER_AUDIO.search(model)))
         return ModelInfo(
             display_name=str(data.get("displayName") or model)[:128],
             can_chat=can_generate and not audio,
             makes_images=can_generate and bool(IMAGE_MODEL.search(model)),
             makes_audio=audio,
+            speaks=speaks,
         )
 
     async def _generate(
@@ -85,11 +103,11 @@ class Gemini:
             raise gemini_error(response)
         return read_json(response)
 
-    async def probe(self, key: str, model: str, picture: Picture | None = None) -> None:
+    async def probe(self, key: str, model: str, media: Media | None = None) -> None:
         data = await self._generate(
             key,
             model,
-            _question("Reply with OK.", picture),
+            _question("Reply with OK.", media),
             {"maxOutputTokens": 16},
             self.settings.probe_timeout,
         )
@@ -97,9 +115,9 @@ class Gemini:
             raise AppError("unsupported", AUDIO_ONLY)
 
     async def text(
-        self, key: str, model: str, prompt: str, picture: Picture | None = None
+        self, key: str, model: str, prompt: str, media: Media | None = None
     ) -> TextResult:
-        return await self._answer(key, model, _question(prompt, picture))
+        return await self._answer(key, model, _question(prompt, media))
 
     async def chat(self, key: str, model: str, messages: list[ChatMessage]) -> TextResult:
         contents = [{"role": item.role, "parts": [{"text": item.text}]} for item in messages]
@@ -117,7 +135,7 @@ class Gemini:
             raise _empty(finish)
         return TextResult(text, finish == "MAX_TOKENS")
 
-    async def image(self, key: str, model: str, prompt: str) -> Picture:
+    async def image(self, key: str, model: str, prompt: str) -> Media:
         data = await self._generate(
             key,
             model,
@@ -133,12 +151,69 @@ class Gemini:
             raise AppError("content_blocked")
         raise AppError("provider_error", "The model replied without an image.")
 
+    async def speech(self, key: str, model: str, prompt: str, voice: Voice) -> Media:
+        config = {
+            "responseModalities": ["AUDIO"],
+            "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}},
+        }
+        data = await self._generate(
+            key, model, _question(prompt), config, self.settings.image_timeout
+        )
+        parts, finish = _first_answer(data)
+        for part in parts:
+            if isinstance(inline := part.get("inlineData"), dict):
+                return _playable(inline.get("data"), str(inline.get("mimeType") or ""))
+        if finish in BLOCKED:
+            raise AppError("content_blocked")
+        raise AppError("provider_error", "The model replied without any audio.")
 
-def _question(prompt: str, picture: Picture | None = None) -> list[dict[str, Any]]:
+    async def models(self, key: str) -> list[ModelItem]:
+        response = await call(
+            self.http,
+            "GET",
+            f"{self.settings.gemini_base_url}/models?pageSize=1000",
+            headers={"x-goog-api-key": key},
+            timeout=self.settings.probe_timeout,
+        )
+        if response.status_code != 200:
+            raise gemini_error(response)
+        found = []
+        for item in read_json(response).get("models") or []:
+            if "generateContent" in (item.get("supportedGenerationMethods") or []):
+                name = str(item.get("name") or "").removeprefix("models/")
+                label = str(item.get("displayName") or name)[:128]
+                found.append(ModelItem(id=name, name=label, kind=_kind(name)))
+        return found
+
+
+def _question(prompt: str, media: Media | None = None) -> list[dict[str, Any]]:
     parts: list[dict[str, Any]] = [{"text": prompt}]
-    if picture:
-        parts.insert(0, {"inlineData": {"mimeType": picture.mime_type, "data": picture.data}})
+    if media:
+        parts.insert(0, {"inlineData": {"mimeType": media.mime_type, "data": media.data}})
     return [{"role": "user", "parts": parts}]
+
+
+def _kind(model: str) -> ModelKind:
+    if SPEECH_MODEL.search(model):
+        return "speech"
+    if IMAGE_MODEL.search(model):
+        return "image"
+    return "other" if OTHER_AUDIO.search(model) or NOT_CHAT.search(model) else "text"
+
+
+def _playable(data: object, kind: str) -> Media:
+    """Gemini usually sends raw samples, which browsers cannot play without a header."""
+    try:
+        sound = base64.b64decode(data, validate=True) if isinstance(data, str) else b""
+    except (binascii.Error, ValueError):
+        sound = b""
+    if isinstance(data, str) and (known := audio_type(sound)):
+        return Media(data, known)
+    if len(sound) < 2 or not re.match(r"audio/(l16|pcm)", kind, re.I):
+        raise AppError("provider_error", "The model replied without usable audio.")
+    rate, channels = RATE.search(kind), CHANNELS.search(kind)
+    wav = to_wav(sound, int(rate[1]) if rate else 24_000, int(channels[1]) if channels else 1)
+    return Media(base64.b64encode(wav).decode(), "audio/wav")
 
 
 def _first_answer(data: dict[str, Any]) -> tuple[list[dict[str, Any]], str]:

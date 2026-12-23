@@ -45,6 +45,9 @@ Newest wins. Owner decisions override the original product document and master p
 | D-26 | An Error button above the input shows each request, the provider's reply, status codes and times | Owner's request. Keys are removed on the server; the log lives in page memory only |
 | D-27 | Speech and music models do not open the text page | Found in the owner's live test: `gemini-3.8-flash-tts` replies with audio only |
 | D-28 | Conversation is its own page, open whenever text is. Up to 20 earlier exchanges or 60,000 characters go with each message; the oldest are left out first, with a note | Owner's request. The server keeps nothing, so the browser sends the history each time |
+| D-29 | Audio works with Gemini only. Models with `tts` in the name speak; other text models are checked with one second of silence. A scan never makes speech. Text to speak is limited to 1,000 characters, and recordings to 4 MB | Owner's request. Speech costs money, and long speech would use up the free server's memory |
+| D-30 | Gemini sends raw sound, so the server adds a WAV header. The older `prebuiltVoiceConfig` field is used because Google says it works for both old and new speech models | Browsers cannot play raw sound |
+| D-31 | Model kinds in the list are guessed from names. The scan decides what really works. NVIDIA shows its list to anyone and leaves image models out | Providers do not say what each model makes |
 
 ## Assumptions
 - The access code is long (at least 12 characters) and the owner changes it if it leaks.

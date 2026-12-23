@@ -41,9 +41,11 @@ Priority: M mandatory, I important.
 | REQ-027 | M | One Docker image serves the site and API, ready for Render |
 | REQ-028 | M | Conversation page: back-and-forth text chat that remembers earlier messages (owner, 2026-12-23) |
 | REQ-029 | M | Error button above the input: requests, replies, status codes and times, never the key (owner, 2026-12-23) |
+| REQ-030 | M | Audio page: a speech model says typed text; a text model answers questions about a recording (owner, 2026-12-23) |
+| REQ-031 | M | Show my models: list the key's models by what they do, on request, without running any (owner, 2026-12-23) |
 
 ## Out of scope for this release
-Accounts, history, comparing keys, preset test cases, scoring media, video, audio, PDF, tool use, more providers.
+Accounts, history, comparing keys, preset test cases, scoring media, video, PDF, tool use, more providers.
 
 ## Limits
 Prompt 20,000 characters. Judge answer 40,000. Helper question 500. Model name 128.

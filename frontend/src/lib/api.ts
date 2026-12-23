@@ -7,6 +7,9 @@ export type ScanRequest = Schemas["ScanRequest"];
 export type ScanResult = Schemas["ScanResponse"];
 export type TextResult = Schemas["TextResponse"];
 export type ImageResult = Schemas["ImageResponse"];
+export type AudioResult = Schemas["AudioResponse"];
+export type ModelItem = Schemas["ModelItem"];
+export type Voice = NonNullable<Schemas["SpeechRequest"]["voice"]>;
 export type JudgeResult = Schemas["JudgeResponse"];
 export type ProviderName = ScanRequest["provider"];
 
@@ -173,6 +176,12 @@ export const api = {
     post<TextResult>("test/vision", body, { signal }),
   image: (body: Schemas["PromptRequest"], signal?: AbortSignal) =>
     post<ImageResult>("test/image", body, { signal }),
+  speech: (body: Schemas["SpeechRequest"], signal?: AbortSignal) =>
+    post<AudioResult>("test/speech", body, { signal }),
+  listen: (body: Schemas["ListenRequest"], signal?: AbortSignal) =>
+    post<TextResult>("test/listen", body, { signal }),
+  models: (body: Schemas["KeyRequest"], signal?: AbortSignal) =>
+    post<Schemas["ModelsResponse"]>("models", body, { signal }),
   access: (code: string) => post<Schemas["AccessResponse"]>("access", {}, { code }),
   judge: (body: Schemas["JudgeRequest"], code: string, signal?: AbortSignal) =>
     post<JudgeResult>("judge", body, { code, signal }),

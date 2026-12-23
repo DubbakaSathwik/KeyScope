@@ -1,6 +1,6 @@
 # Feature matrix
 
-Everyone is a visitor. "Code" means the access code is required. Status: F-01 to F-19 **built** and tested against stand-in providers. Real providers are **still open**.
+Everyone is a visitor. "Code" means the access code is required. Status: F-01 to F-21 **built** and tested against stand-in providers. Real providers are **still open**.
 
 | Feature | Requirements | Screen | Endpoint | Access | Planned tests |
 | --- | --- | --- | --- | --- | --- |
@@ -23,3 +23,5 @@ Everyone is a visitor. "Code" means the access code is required. Status: F-01 to
 | F-17 CI and image | REQ-026, REQ-027 | none | none | n/a | Workflow lint, container smoke test |
 | F-18 Conversation | REQ-028 | Conversation page | `POST /api/v1/test/chat` | Visitor key | Unit, browser |
 | F-19 Error panel | REQ-029 | Setup and test pages | `calls` in scan and test replies | n/a | Unit, browser |
+| F-20 Audio | REQ-030 | Audio page | `POST /api/v1/test/speech`, `/test/listen` | Visitor key | Unit, browser |
+| F-21 Model list | REQ-031 | Setup | `POST /api/v1/models` | Visitor key | Unit, browser |

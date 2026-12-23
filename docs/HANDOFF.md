@@ -20,4 +20,4 @@ Keyscope is built and tested against a stand-in provider. It is **not deployed**
 - **Weekly:** GitHub runs a security scan. Dependabot suggests updates as pull requests; merge them when CI is green.
 - **When NVIDIA retires the judge model:** change `JUDGE_MODEL` and `HELPER_MODEL` in Render.
 - **Adding a provider:** follow `backend/app/providers/gemini.py`, register it in `main.py`, then add it to `schemas.py` and `frontend/src/lib/provider.ts`.
-- **Adding video, audio, PDF or tools:** these pages exist and say "Coming later". Start in `backend/app/services/scan.py` and `frontend/src/lib/capabilities.ts`.
+- **Adding video, PDF or tools:** these pages exist and say "Coming later". Start in `backend/app/services/scan.py` and `frontend/src/lib/capabilities.ts`.

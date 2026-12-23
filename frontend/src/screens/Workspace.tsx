@@ -7,7 +7,7 @@ import { LogoMark } from "@/components/Icons";
 import { TestPage } from "@/components/TestPage";
 import type { ScanRequest, ScanResult } from "@/lib/api";
 import type { Turn } from "@/lib/chat";
-import { MENU_TEXT, PAGES, isOpen, type PageId } from "@/lib/capabilities";
+import { MENU_TEXT, PAGES, isOpen, pageFor, type PageId } from "@/lib/capabilities";
 
 interface Props {
   scan: ScanResult;
@@ -102,7 +102,7 @@ export function Workspace(props: Props) {
             </h1>
             <span className="m c max-w-full px-3.5 py-2 wrap-anywhere">{scan.model}</span>
           </header>
-          <p className="q -mt-2 max-w-[720px]">{PAGES[page].about}</p>
+          <p className="q -mt-2 max-w-[720px]">{pageFor(capability).about}</p>
           {capability.status !== "coming_later" && props.errorLog}
           {isOpen(capability.status) && page === "chat" ? (
             <ChatPage target={target} turns={turns} onTurns={setTurns} onToast={props.onToast} />

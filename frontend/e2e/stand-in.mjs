@@ -3,6 +3,9 @@ import { createServer } from "node:http";
 
 const PNG =
   "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAAAAACPAi4CAAAAKUlEQVR42u3MQREAAAwCIKMb3RD77SAA6VEEAoFAIBAIBAKBQCAQfA8G320AeXC6efoAAAAASUVORK5CYII=";
+const TONE = Buffer.alloc(48_000);
+for (let i = 0; i < 24_000; i++) TONE.writeInt16LE(Math.round(6000 * Math.sin(i / 9)), i * 2);
+const MODELS = ["gemini-demo", "gemini-demo-tts", "gemini-demo-image"];
 export const calls = [];
 
 const answer = (parts, finishReason = "STOP") => ({
@@ -26,6 +29,16 @@ function reply(path, headers, body) {
   }
   if (path.startsWith("/nvidia/image/"))
     return [200, { artifacts: [{ base64: PNG, finishReason: "SUCCESS" }] }];
+  if (path.startsWith("/gemini/models?"))
+    return [
+      200,
+      {
+        models: MODELS.map((name) => ({
+          name: `models/${name}`,
+          supportedGenerationMethods: ["generateContent"],
+        })),
+      },
+    ];
   if (path.includes("missing")) return [404, { error: { message: "not found" } }];
   if (path.endsWith(":generateContent")) {
     const config = body.generationConfig ?? {};
@@ -33,18 +46,27 @@ function reply(path, headers, body) {
     if (text.includes("quota")) return [429, { error: { message: "limit: 20" } }];
     if (config.responseModalities) {
       if (path.includes("paid")) return [429, { error: { message: "limit: 0" } }];
+      if (config.speechConfig) {
+        const data = TONE.toString("base64");
+        return [
+          200,
+          answer([{ inlineData: { mimeType: "audio/L16;codec=pcm;rate=24000", data } }]),
+        ];
+      }
       return [200, answer([{ inlineData: { mimeType: "image/png", data: PNG } }])];
     }
     if (text.includes("long"))
       return [200, answer([{ text: "A line of the answer.\n".repeat(200) }])];
-    const seen = body.contents[0].parts.some((part) => part.inlineData);
+    const seen = body.contents[0].parts.find((part) => part.inlineData)?.inlineData.mimeType;
     return [
       200,
       answer([
         {
-          text: seen
-            ? "A paper boat floating on calm water."
-            : "I am gemini-demo. A rate limit is the most requests a service accepts in a set period.",
+          text: seen?.startsWith("audio/")
+            ? "The recording is a steady tone."
+            : seen
+              ? "A paper boat floating on calm water."
+              : "I am gemini-demo. A rate limit is the most requests a service accepts in a set period.",
         },
       ]),
     ];

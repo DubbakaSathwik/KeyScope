@@ -72,6 +72,57 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/models": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** List Models */
+    post: operations["list_models_api_v1_models_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/test/speech": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Test Speech */
+    post: operations["test_speech_api_v1_test_speech_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/test/listen": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Test Listen */
+    post: operations["test_listen_api_v1_test_listen_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/test/vision": {
     parameters: {
       query?: never;
@@ -170,6 +221,20 @@ export interface components {
        */
       ok: true;
     };
+    /** AudioResponse */
+    AudioResponse: {
+      /** Audio Base64 */
+      audio_base64: string;
+      /**
+       * Mime Type
+       * @enum {string}
+       */
+      mime_type: "audio/mpeg" | "audio/wav" | "audio/ogg" | "audio/flac" | "audio/mp4";
+      /** Elapsed Ms */
+      elapsed_ms: number;
+      /** Calls */
+      calls: components["schemas"]["ProviderCall"][];
+    };
     /** Capability */
     Capability: {
       /**
@@ -193,6 +258,8 @@ export interface components {
       status: "supported" | "not_supported" | "needs_paid_plan" | "not_verified" | "coming_later";
       /** Reason */
       reason: string;
+      /** Mode */
+      mode?: ("speak" | "listen") | null;
     };
     /** ChatMessage */
     ChatMessage: {
@@ -290,6 +357,62 @@ export interface components {
       /** Comment */
       comment: string;
     };
+    /** KeyRequest */
+    KeyRequest: {
+      /**
+       * Provider
+       * @enum {string}
+       */
+      provider: "gemini" | "nvidia";
+      /**
+       * Api Key
+       * Format: password
+       */
+      api_key: string;
+    };
+    /** ListenRequest */
+    ListenRequest: {
+      /**
+       * Provider
+       * @enum {string}
+       */
+      provider: "gemini" | "nvidia";
+      /**
+       * Api Key
+       * Format: password
+       */
+      api_key: string;
+      /** Model */
+      model: string;
+      /** Prompt */
+      prompt: string;
+      /** Audio Base64 */
+      audio_base64: string;
+      /**
+       * Mime Type
+       * @enum {string}
+       */
+      mime_type: "audio/mpeg" | "audio/wav" | "audio/ogg" | "audio/flac" | "audio/mp4";
+    };
+    /** ModelItem */
+    ModelItem: {
+      /** Id */
+      id: string;
+      /** Name */
+      name: string;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "text" | "image" | "speech" | "other";
+    };
+    /** ModelsResponse */
+    ModelsResponse: {
+      /** Models */
+      models: components["schemas"]["ModelItem"][];
+      /** Calls */
+      calls: components["schemas"]["ProviderCall"][];
+    };
     /** PromptRequest */
     PromptRequest: {
       /**
@@ -365,6 +488,32 @@ export interface components {
       name: "Accuracy" | "Clarity" | "Follows instructions";
       /** Value */
       value: number;
+    };
+    /**
+     * SpeechRequest
+     * @description Short on purpose: a minute of speech is already about 4 MB.
+     */
+    SpeechRequest: {
+      /**
+       * Provider
+       * @enum {string}
+       */
+      provider: "gemini" | "nvidia";
+      /**
+       * Api Key
+       * Format: password
+       */
+      api_key: string;
+      /** Model */
+      model: string;
+      /** Prompt */
+      prompt: string;
+      /**
+       * Voice
+       * @default Kore
+       * @enum {string}
+       */
+      voice: "Kore" | "Puck" | "Zephyr" | "Charon" | "Fenrir" | "Leda" | "Orus" | "Aoede";
     };
     /** TextResponse */
     TextResponse: {
@@ -506,6 +655,105 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["ChatRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TextResponse"];
+        };
+      };
+      /** @description Client Error */
+      "4XX": {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
+  list_models_api_v1_models_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["KeyRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ModelsResponse"];
+        };
+      };
+      /** @description Client Error */
+      "4XX": {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
+  test_speech_api_v1_test_speech_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SpeechRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AudioResponse"];
+        };
+      };
+      /** @description Client Error */
+      "4XX": {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
+  test_listen_api_v1_test_listen_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ListenRequest"];
       };
     };
     responses: {

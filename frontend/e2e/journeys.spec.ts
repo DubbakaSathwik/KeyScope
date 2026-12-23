@@ -11,7 +11,7 @@ test("scan, test text and get a blind score", async ({ app }) => {
   await app.scan(model);
   await expect(page.getByText("Result for Gemini Demo")).toBeVisible();
   const scanCalls = await app.calls();
-  expect(scanCalls).toHaveLength(3);
+  expect(scanCalls).toHaveLength(4);
   expect(JSON.stringify(scanCalls)).not.toContain("responseModalities");
 
   await app.button("Open test pages").click();
@@ -131,7 +131,7 @@ test("the Error button shows the provider's own words and hides the key", async 
   await expect(details).toContainText("Provider replied: 429");
   await expect(details).toContainText("limit: 20");
   await expect(details).toContainText("quota [key hidden]");
-  await expect(details).toContainText("Step 3 of 3");
+  await expect(details).toContainText("Step 4 of 4");
   await expect(details).not.toContainText(GOOD_KEY);
 });
 
@@ -151,12 +151,54 @@ test("a conversation carries on from what was said", async ({ app }) => {
   expect(sent.map((contents) => contents.length)).toEqual([1, 3]);
 });
 
-test("a speech model does not open the text page", async ({ app }) => {
+test("a speech model speaks typed text, and the scan makes none", async ({ app }) => {
+  const { page } = app;
   await app.start();
   await app.scan(`gemini-3.8-flash-tts-${app.tag}`);
-  await expect(app.page.getByText("No page fits this model yet")).toBeVisible();
-  await expect(app.page.getByText(/This model makes audio/)).toBeVisible();
+  await app.button("Open test pages").click();
+  await expect(page.getByRole("heading", { name: "Audio" })).toBeVisible();
   expect(await app.calls()).toHaveLength(1);
+  await page.getByLabel("Voice").selectOption("Puck");
+  await app.run("Welcome to Keyscope.", "Try it");
+  const player = page.getByLabel("Speech made by the model");
+  await expect
+    .poll(() => player.evaluate((audio: HTMLAudioElement) => audio.duration))
+    .toBeCloseTo(1, 1);
+  await player.evaluate((audio: HTMLAudioElement) => audio.play());
+  const saved = page.waitForEvent("download");
+  await app.button("Download").click();
+  expect((await saved).suggestedFilename()).toBe("keyscope-speech.wav");
+  await app.menu(/Conversation/);
+  await expect(page.getByText("This model makes audio, not text.")).toBeVisible();
+});
+
+test("a recording can be asked about", async ({ app }) => {
+  const { page } = app;
+  await app.openPages(`gemini-demo-${app.tag}`);
+  await app.menu(/Audio/);
+  const wav = Buffer.concat([Buffer.from("RIFF\0\0\0\0WAVE"), Buffer.alloc(64)]);
+  await page
+    .getByLabel("Choose a recording")
+    .setInputFiles({ name: "Note.WAV", mimeType: "audio/x-wav", buffer: wav });
+  await app.button("Use a sample").click();
+  await app.button("Send").click();
+  await expect(page.getByText("The recording is a steady tone.")).toBeVisible();
+});
+
+test("a model is chosen from the key's own list", async ({ app }) => {
+  const { page } = app;
+  await app.start();
+  await expect(app.button("Show my models")).toBeDisabled();
+  await page.getByLabel("API key").fill("AIza-bad");
+  await app.button("Show my models").click();
+  await expect(page.getByText("The provider did not accept this key.")).toBeVisible();
+  await page.getByLabel("API key").fill(GOOD_KEY);
+  await app.button("Show my models").click();
+  await expect(page.locator("optgroup[label='Speech'] option")).toHaveText("gemini-demo-tts");
+  await page.getByLabel("Your models").selectOption("gemini-demo");
+  await expect(page.getByLabel("Model name")).toHaveValue("gemini-demo");
+  await app.button("Scan model").click();
+  await expect(app.button("Open test pages")).toBeVisible();
 });
 
 test("a slow scan can be cancelled", async ({ app }) => {

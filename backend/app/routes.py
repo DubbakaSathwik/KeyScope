@@ -3,26 +3,33 @@
 import asyncio
 import time
 from collections.abc import Coroutine
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Depends, Request
 
 from .errors import AppError
-from .providers.base import Provider, visitor_picture
+from .providers.base import Provider, visitor_picture, visitor_recording
 from .schemas import (
     AccessResponse,
+    AudioResponse,
+    AudioType,
     ChatRequest,
     ErrorResponse,
     HelperRequest,
     HelperResponse,
     ImageResponse,
+    ImageType,
     JudgeRequest,
     JudgeResponse,
+    KeyRequest,
+    ListenRequest,
+    ModelsResponse,
     PromptRequest,
     ProviderCall,
     ProviderName,
     ScanRequest,
     ScanResponse,
+    SpeechRequest,
     TextResponse,
     VisionRequest,
 )
@@ -73,7 +80,7 @@ async def _while_connected[T](request: Request, work: Coroutine[Any, Any, T]) ->
 
 
 async def _for_visitor[T](
-    request: Request, body: ScanRequest, work: Coroutine[Any, Any, T]
+    request: Request, body: KeyRequest, work: Coroutine[Any, Any, T]
 ) -> tuple[T, list[ProviderCall]]:
     """Run provider calls on the visitor's key and keep a record of them for the Error panel."""
     calls: list[ProviderCall] = []
@@ -128,6 +135,51 @@ async def test_chat(body: ChatRequest, found: Providers, request: Request) -> Te
     )
 
 
+@router.post("/models", dependencies=[Depends(limit_test)])
+async def list_models(body: KeyRequest, found: Providers, request: Request) -> ModelsResponse:
+    provider = found[body.provider]
+    models, calls = await _for_visitor(
+        request, body, provider.models(body.api_key.get_secret_value())
+    )
+    return ModelsResponse(models=models, calls=calls)
+
+
+@router.post("/test/speech", dependencies=[Depends(limit_test)])
+async def test_speech(body: SpeechRequest, found: Providers, request: Request) -> AudioResponse:
+    provider = found[body.provider]
+    model = provider.clean_model(body.model)
+    started = time.monotonic()
+    sound, calls = await _for_visitor(
+        request,
+        body,
+        provider.speech(body.api_key.get_secret_value(), model, body.prompt, body.voice),
+    )
+    return AudioResponse(
+        audio_base64=sound.data,
+        mime_type=cast(AudioType, sound.mime_type),
+        elapsed_ms=_since(started),
+        calls=calls,
+    )
+
+
+@router.post("/test/listen", dependencies=[Depends(limit_test)])
+async def test_listen(body: ListenRequest, found: Providers, request: Request) -> TextResponse:
+    provider = found[body.provider]
+    if not provider.takes_audio:
+        raise AppError("unsupported", "Keyscope tests recordings with Gemini models only.")
+    model = provider.clean_model(body.model)
+    recording_ = visitor_recording(body.audio_base64, body.mime_type)
+    started = time.monotonic()
+    result, calls = await _for_visitor(
+        request,
+        body,
+        provider.text(body.api_key.get_secret_value(), model, body.prompt, recording_),
+    )
+    return TextResponse(
+        text=result.text, truncated=result.truncated, elapsed_ms=_since(started), calls=calls
+    )
+
+
 @router.post("/test/vision", dependencies=[Depends(limit_test)])
 async def test_vision(body: VisionRequest, found: Providers, request: Request) -> TextResponse:
     provider = found[body.provider]
@@ -152,7 +204,7 @@ async def test_image(body: PromptRequest, found: Providers, request: Request) ->
     )
     return ImageResponse(
         image_base64=picture.data,
-        mime_type=picture.mime_type,
+        mime_type=cast(ImageType, picture.mime_type),
         elapsed_ms=_since(started),
         calls=calls,
     )

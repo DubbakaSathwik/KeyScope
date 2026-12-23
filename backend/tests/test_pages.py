@@ -5,7 +5,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app.providers.base import MAX_IMAGE, PROBE_IMAGE
+from app.providers.base import MAX_FILE, PROBE_IMAGE
 
 from .conftest import FakeProviders, body, chat_answer, code_of, gemini_answer, gemini_fail
 
@@ -106,7 +106,7 @@ def test_nvidia_vision(client: TestClient, fake: FakeProviders) -> None:
         (base64.b64encode(b"<svg>").decode(), "image/png", "invalid_request"),
         ("not base64!", "image/png", "invalid_request"),
         (JPEG, "image/gif", "invalid_request"),
-        (base64.b64encode(b"\xff\xd8\xff" + bytes(MAX_IMAGE)).decode(), "image/jpeg", "too_large"),
+        (base64.b64encode(b"\xff\xd8\xff" + bytes(MAX_FILE)).decode(), "image/jpeg", "too_large"),
         ("A" * 5_700_000, "image/jpeg", "too_large"),
     ],
     ids=["mismatch", "svg", "junk", "gif", "just-over", "far-over"],

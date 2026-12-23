@@ -63,4 +63,4 @@ def test_the_conversation_page_opens_with_the_text_page(
         ("text", "supported"),
         ("chat", "supported"),
     ]
-    assert len(fake.requests) == 3
+    assert len(fake.requests) == 4

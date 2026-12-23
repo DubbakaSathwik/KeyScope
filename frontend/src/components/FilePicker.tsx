@@ -1,21 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import { IMAGE_TYPES, readPicture, type Picked } from "@/lib/file";
+import { FILE_TEXT, accepts, readFile, type FileKind, type Picked } from "@/lib/file";
 import { IconFile, IconUpload } from "./Icons";
 
 interface Props {
+  kind: FileKind;
   file: Picked | null;
   onPick: (file: Picked | null) => void;
   onProblem: (message: string) => void;
 }
 
-export function FilePicker({ file, onPick, onProblem }: Props) {
+export function FilePicker({ kind, file, onPick, onProblem }: Props) {
   const [over, setOver] = useState(false);
 
   async function take(chosen: File | undefined) {
     if (!chosen) return;
-    const result = await readPicture(chosen);
+    const result = await readFile(chosen, kind);
     if (typeof result === "string") onProblem(result);
     else onPick(result);
   }
@@ -53,13 +54,13 @@ export function FilePicker({ file, onPick, onProblem }: Props) {
       <span className="ico">
         <IconUpload />
       </span>
-      <b>Drop an image here</b>
+      <b>{FILE_TEXT[kind].drop}</b>
       <span className="q">or click to browse</span>
-      <span className="m q">PNG, JPG or WEBP, up to 4 MB</span>
+      <span className="m q">{FILE_TEXT[kind].kinds}, up to 4 MB</span>
       <input
         type="file"
-        aria-label="Choose an image"
-        accept={IMAGE_TYPES.join(",")}
+        aria-label={FILE_TEXT[kind].label}
+        accept={accepts(kind)}
         onChange={(event) => {
           void take(event.target.files?.[0]);
           event.target.value = "";

@@ -19,6 +19,10 @@ test("every screen passes the automatic accessibility rules", async ({ app }) =>
   await page.getByRole("checkbox").check();
   await app.button("Continue").click();
   await check(page, "setup");
+  await page.getByLabel("API key").fill("AIza-good");
+  await app.button("Show my models").click();
+  await expect(page.getByLabel("Your models")).toBeVisible();
+  await check(page, "model list");
   await app.scan(`gemini-demo-${app.tag}`, "AIza-bad");
   await expect(page.getByText("The provider did not accept this key.")).toBeVisible();
   await check(page, "scan failed");
@@ -51,6 +55,15 @@ test("every test page passes the automatic accessibility rules", async ({ app })
   await check(page, "image analysis");
   await app.menu(/Image generation/);
   await check(page, "locked");
+  await app.menu(/Audio/);
+  await check(page, "audio, recording");
   await app.menu(/PDF/);
   await check(page, "coming later");
+});
+
+test("the speech page passes the automatic accessibility rules", async ({ app }) => {
+  await app.openPages(`gemini-tts-${app.tag}`);
+  await app.run("Welcome", "Try it");
+  await expect(app.page.getByLabel("Speech made by the model")).toBeVisible();
+  await check(app.page, "speech");
 });

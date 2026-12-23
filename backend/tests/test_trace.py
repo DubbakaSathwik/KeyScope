@@ -35,6 +35,7 @@ def test_every_call_of_a_scan_is_listed(client: TestClient, fake: FakeProviders)
         ("GET", 200),
         ("POST", 200),
         ("POST", 200),
+        ("POST", 200),
     ]
     assert calls[0]["url"].startswith("https://generativelanguage.googleapis.com/")
     assert '"maxOutputTokens": 16' in calls[1]["sent"]

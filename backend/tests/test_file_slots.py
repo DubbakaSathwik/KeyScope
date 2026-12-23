@@ -5,12 +5,12 @@ from starlette.types import Message, Receive, Scope, Send
 
 from app import security
 from app.errors import AppError
-from app.security import ImageSlots, Limits, ProtectionMiddleware
+from app.security import FileSlots, Limits, ProtectionMiddleware
 
 
 def test_only_a_few_images_run_at_once_and_the_rest_follow() -> None:
     async def run() -> int:
-        slots, running, most = ImageSlots(total=2), 0, 0
+        slots, running, most = FileSlots(total=2), 0, 0
 
         async def one(visitor: int) -> None:
             nonlocal running, most
@@ -29,9 +29,9 @@ def test_only_a_few_images_run_at_once_and_the_rest_follow() -> None:
 
 def test_waiting_ends_and_one_visitor_cannot_take_every_place() -> None:
     async def run() -> None:
-        slots = ImageSlots(total=1, per_visitor=1, wait=0.01)
+        slots = FileSlots(total=1, per_visitor=1, wait=0.01)
         async with slots.hold("a"):
-            for visitor, words in (("a", "still running"), ("b", "Many images")):
+            for visitor, words in (("a", "still running"), ("b", "Many large")):
                 with pytest.raises(AppError, match="rate_limited") as caught:
                     async with slots.hold(visitor):
                         pass

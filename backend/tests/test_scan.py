@@ -32,12 +32,12 @@ def test_gemini_chat_model(client: TestClient, fake: FakeProviders) -> None:
     fake.on(":generateContent", gemini_answer())
     response = scan(client, model="models/gemini-test")
     found = statuses(response)
-    assert found["text"] == found["vision"] == "supported"
+    assert found["text"] == found["vision"] == found["audio"] == "supported"
     assert found["imagegen"] == "not_supported"
-    assert {found[i] for i in ("videogen", "videoan", "audio", "pdf", "tools")} == {"coming_later"}
+    assert {found[i] for i in ("videogen", "videoan", "pdf", "tools")} == {"coming_later"}
     assert response.json()["model"] == "gemini-test"
     assert response.json()["display_name"] == "Test Model"
-    assert len(fake.requests) == 3
+    assert len(fake.requests) == 4
     assert fake.body(1)["generationConfig"] == {"maxOutputTokens": 16}
 
 
