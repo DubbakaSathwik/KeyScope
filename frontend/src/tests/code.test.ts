@@ -177,6 +177,45 @@ echo "$reply"`;
   expect(summary(shell.replace(/^#.*\n/gm, "")).slice(1)).toEqual(["small", "Hi (you)", []]);
 });
 
+test("Shell: NVIDIA keeps the address, headers and JSON in variables", () => {
+  const example = readExample(`invoke_url='https://ai.api.nvidia.com/v1/genai/maker/flux'
+
+authorization_header="Authorization: Bearer $NVIDIA_API_KEY"
+accept_header='Accept: application/json'
+
+data='{
+  "prompt": "a coffee shop",
+  "image": ["data:image/png;example_id,0"],
+  "steps": 50
+}'
+
+response=$(curl --silent -i -w "\\n%{http_code}" --request POST \\
+  --url "$invoke_url" \\
+  --header "$authorization_header" \\
+  --header "$accept_header" \\
+  --data "$data"
+)
+
+http_code=$(echo "$response" | tail -n 1)
+
+echo "$response" | awk '/{/,EOF-1'`);
+  expect(example).toEqual({
+    method: "POST",
+    url: "https://ai.api.nvidia.com/v1/genai/maker/flux",
+    headers: { ...BEARER, Accept: "application/json" },
+    body: { prompt: "a coffee shop", image: ["data:image/png;example_id,0"], steps: 50 },
+  });
+  expect([modelOf(example), blanksOf(example)]).toEqual(["maker/flux", []]);
+});
+
+test("Shell: a variable that is not set is asked for", () => {
+  expect(
+    summary(
+      `curl "https://$region.a.example/x" -H "api-key: $k" -d "{\\"prompt\\": \\"$words\\"}"`,
+    ),
+  ).toEqual(["https://${region}.a.example/x", "", "${words}", ["region", "words"]]);
+});
+
 test.each([
   ["print('hi')", /No request was found/],
   ["npx wrangler deploy", /No request was found/],

@@ -17,9 +17,20 @@ export interface Example {
 /** A problem with the example, in words for the visitor. */
 export class ExampleProblem extends Error {}
 
-/** Splits a command as a shell would: quotes, escapes and line breaks. */
-function split(text: string): string[] {
+type Values = Record<string, string>;
+const VARIABLE = /^\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))/;
+
+/** Splits a command as a shell would: quotes, escapes, variables and line breaks. */
+function split(text: string, values: Values, onlyFirst = false): { words: string[]; end: number } {
   const words: string[] = [];
+  // A variable that is not set stays visible, so the visitor can be asked for it.
+  const variable = (at: number) => {
+    const found = text[at] === "$" && VARIABLE.exec(text.slice(at, at + 100));
+    if (!found) return null;
+    const name = (found[1] ?? found[2])!;
+    const value = Object.hasOwn(values, name) ? values[name]! : `\${${name}}`;
+    return { value, length: found[0].length };
+  };
   let word: string | null = null;
   let i = 0;
   while (i < text.length) {
@@ -42,7 +53,11 @@ function split(text: string): string[] {
         if (text[i] === "\\" && /["\\$`\n]/.test(text[i + 1] ?? "")) {
           i += 1;
           if (text[i] !== "\n") word += text[i];
-        } else word += text[i];
+          continue;
+        }
+        const set = variable(i);
+        word += set?.value ?? text[i];
+        if (set) i += set.length - 1;
       }
       if (i >= text.length) throw new ExampleProblem("A quote is not closed. Copy all of it.");
     } else if ((char === "\\" || char === "^") && /^\r?\n/.test(text.slice(i + 1))) {
@@ -53,13 +68,31 @@ function split(text: string): string[] {
     } else if (/\s/.test(char)) {
       if (word !== null) words.push(word);
       word = null;
+      if (onlyFirst) break;
     } else if (/[)`]/.test(char) || (word === null && /[|>;&]/.test(char))) {
       break; // The rest belongs to another command.
-    } else word = (word ?? "") + char;
+    } else {
+      const set = variable(i);
+      word = (word ?? "") + (set?.value ?? char);
+      if (set) i += set.length - 1;
+    }
     i += 1;
   }
   if (word !== null) words.push(word);
-  return words;
+  return { words, end: i };
+}
+
+/** Values set on the lines before the command, such as MODEL="name". They can span lines. */
+function readValues(text: string): Values {
+  const values: Values = {};
+  const start = /^[ \t]*(?:export[ \t]+)?([A-Za-z_]\w*)=(?!\$\(|`)/gm;
+  for (let found = start.exec(text); found; found = start.exec(text)) {
+    const { words, end } = split(text.slice(start.lastIndex), values, true);
+    start.lastIndex += end;
+    const value = words[0] ?? "";
+    if (value && !/^(<.*>|your[ _-].*|x{3,}|\S*\.\.\.)$/i.test(value)) values[found[1]!] = value;
+  }
+  return values;
 }
 
 const DATA = ["-d", "--data", "--data-raw", "--data-binary", "--data-ascii", "--json"];
@@ -76,7 +109,8 @@ export function readCurl(text: string): Example {
       /@?-\s*<<-?\s*(['"]?)(\w+)\1[^\n]*\n([\s\S]*?)\n\s*\2\b/,
       (_, _quote, _name, block: string) => `'${block.replaceAll("'", "'\\''")}'`,
     );
-  const words = split(command).slice(1);
+  const values = readValues(text.slice(0, at));
+  const words = split(command, values).words.slice(1);
   let url = "";
   let method = "";
   let data: string | null = null;
@@ -105,12 +139,6 @@ export function readCurl(text: string): Example {
   if (!url) throw new ExampleProblem("No address was found in the example.");
   method ||= data === null ? "GET" : "POST";
   const example = finish({ method, url, headers, data });
-  // Values set on earlier lines, such as MODEL="name".
-  const values: Record<string, string> = {};
-  for (const [, name, , value] of text
-    .slice(0, at)
-    .matchAll(/^\s*(?:export\s+)?([A-Za-z_]\w*)=(["']?)([^\n]*?)\2\s*$/gm))
-    if (value && !/^(<.*>|your[ _-].*|x{3,}|.*\.\.\.)$|\$/i.test(value)) values[name!] = value;
   return fill(example, (name) => values[name] ?? "");
 }
 
