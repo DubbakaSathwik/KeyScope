@@ -228,6 +228,8 @@ def _refusal(status: int, said: str) -> tuple[Verdict, str]:
         return "unclear", "This address has moved. Copy a newer example from the provider."
     if status == 404:
         return "unclear", "The provider does not know this address or model. Check both."
+    if status == 410:
+        return "unclear", "The provider has retired this model or address. Choose a newer model."
     if status >= 500:
         return "unclear", "The provider had a problem. Try again in a moment."
     return "unclear", "The provider did not accept the request. Check the model and the example."

@@ -4,7 +4,7 @@
 
 | Check | Result |
 | --- | --- |
-| Back-end tests | 227 passed, 98% coverage |
+| Back-end tests | 229 passed, 98% coverage |
 | Front-end tests | 71 passed |
 | Browser tests against the Docker image | 44 passed: 22 tests at 1280x800 and 390x844, Chromium |
 | Accessibility | axe rules (WCAG 2.2 A and AA, best practice) on 19 screens and states at both sizes: no violations |

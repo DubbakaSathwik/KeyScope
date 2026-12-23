@@ -79,6 +79,7 @@ def test_a_key_in_the_address_or_body(client: TestClient, fake: FakeProviders) -
         (403, "Your credit balance is too low", "no_quota"),
         (400, "max_tokens is too large", "unclear"),
         (404, "no such model", "unclear"),
+        (410, "Gone", "unclear"),
         (302, "", "unclear"),
         (503, "unauthorized upstream", "unclear"),
     ],
@@ -273,3 +274,8 @@ def test_a_filtered_answer_is_explained(
     assert reply["verdict"] == "works"
     assert ("safety filter" in reply["message"]) is blocked
     assert (reply["media_base64"] is None) is blocked
+
+
+def test_a_retired_model_says_so(client: TestClient, fake: FakeProviders) -> None:
+    fake.on("/v1/chat", httpx.Response(410, text="Gone"))
+    assert "retired" in send(client).json()["message"]
