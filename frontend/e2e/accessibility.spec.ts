@@ -36,6 +36,8 @@ test("every test page passes the automatic accessibility rules", async ({ app })
   await app.run("long");
   await expect(page.getByRole("group", { name: "Answer" })).toBeVisible();
   await check(page, "text, long answer");
+  await app.button("Error").click();
+  await check(page, "error details");
   await app.button("Analyze").click();
   await expect(page.getByLabel("Access code")).toBeVisible();
   await check(page, "access code");

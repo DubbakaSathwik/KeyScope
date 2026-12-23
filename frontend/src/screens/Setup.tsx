@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { TopBar } from "@/components/Brand";
 import { Helper } from "@/components/Helper";
 import type { ApiError, ProviderName } from "@/lib/api";
@@ -16,6 +16,7 @@ export interface Entry {
 interface Props {
   entry: Entry;
   problem: ApiError | null;
+  errorLog: ReactNode;
   code: string;
   onChange: (change: Partial<Entry>) => void;
   onCode: (code: string) => void;
@@ -24,7 +25,8 @@ interface Props {
   onClear: () => void;
 }
 
-export function Setup({ entry, problem, code, onChange, onCode, onScan, onHome, onClear }: Props) {
+export function Setup(props: Props) {
+  const { entry, problem, errorLog, code, onChange, onCode, onScan, onHome, onClear } = props;
   const [show, setShow] = useState(false);
   const detected = detectProvider(entry.apiKey);
   const provider = entry.provider || detected || "";
@@ -48,6 +50,7 @@ export function Setup({ entry, problem, code, onChange, onCode, onScan, onHome, 
               <p>{problem.message}</p>
             </div>
           )}
+          {errorLog}
           <label htmlFor="key">API key</label>
           <div className="flex gap-2">
             <input

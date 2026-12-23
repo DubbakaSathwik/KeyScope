@@ -7,6 +7,7 @@ from ..schemas import Capability, CapabilityId, Status
 OK = "Ready to test."
 NOT_SUPPORTED = "Not supported by this model."
 PAID = "Needs a paid plan with your provider."
+AUDIO = "This model makes audio. Keyscope does not test audio yet."
 LATER = "Coming later. Keyscope does not test this yet."
 IMAGE_UNTRIED = "Not tried yet, because making an image can cost money."
 IMAGE_UNTRIED_KEY = f"{IMAGE_UNTRIED} Your key is checked when you run it."
@@ -26,6 +27,8 @@ async def scan(provider: Provider, key: str, model: str) -> tuple[str, list[Capa
         # A text probe could make a billable image, so nothing is sent.
         untried = IMAGE_UNTRIED_KEY if provider.label == "NVIDIA" else IMAGE_UNTRIED
         found["imagegen"] = ("not_verified", untried)
+    elif info.makes_audio:
+        found["text"] = ("not_supported", AUDIO)
     elif info.can_chat:
         found["text"] = await _check_text(provider, key, model)
         if found["text"][0] == "supported":

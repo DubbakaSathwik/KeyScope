@@ -257,3 +257,51 @@ test("helper: written answers need no code, typed questions do", async () => {
   expect(await screen.findByText("See the pricing page.")).toBeVisible();
   expect(calls.map((call) => call.path)).toEqual(["access", "helper"]);
 });
+
+test("the Error button shows what was sent, the reply and the time, but never the key", async () => {
+  const call = {
+    method: "POST",
+    url: "https://provider.example/models/gemini-demo:generateContent",
+    sent: '{\n  "maxOutputTokens": 8192\n}',
+    status: 429,
+    reply: "Quota exceeded for this project",
+    elapsed_ms: 1500,
+  };
+  const user = await toPages();
+  await user.click(button("Error"));
+  const details = screen.getByRole("group", { name: "Error details" });
+  expect(details).toHaveTextContent("OK POST /api/v1/scan");
+  routes["test/text"] = () => ({
+    fail: { error: { code: "quota_exceeded", message: "Used up." }, calls: [call] },
+  });
+  await user.type(screen.getByLabelText("Prompt"), "Hi");
+  await user.click(button("Send"));
+  expect(await screen.findByRole("button", { name: "Error (1)" })).toBeVisible();
+  for (const words of [
+    "ERROR POST /api/v1/test/text",
+    "Keyscope replied: 400 quota_exceeded in",
+    "$ POST https://provider.example/models/gemini-demo:generateContent",
+    '"maxOutputTokens": 8192',
+    "Provider replied: 429 in 1.50 s",
+    "Quota exceeded for this project",
+  ])
+    expect(details).toHaveTextContent(words);
+  expect(details.textContent).not.toContain(KEY);
+  await user.click(button("Clear log"));
+  expect(details).toHaveTextContent("Nothing has run yet.");
+  await user.click(button("Error"));
+  expect(screen.queryByRole("group", { name: "Error details" })).toBeNull();
+});
+
+test("a failed scan offers the Error button, and clearing the session empties it", async () => {
+  routes.scan = () => fail("invalid_key", "The provider did not accept this key.");
+  const user = await toSetup();
+  expect(screen.queryByRole("button", { name: /^Error/ })).toBeNull();
+  await user.type(screen.getByLabelText("API key"), KEY);
+  await user.type(screen.getByLabelText("Model name"), "gemini-demo{Enter}");
+  await user.click(await screen.findByRole("button", { name: "Error (1)" }));
+  expect(screen.getByRole("group", { name: "Error details" })).toHaveTextContent("invalid_key");
+  await user.click(button("Clear session"));
+  await user.click(button("Open app"));
+  expect(screen.queryByRole("button", { name: /^Error/ })).toBeNull();
+});

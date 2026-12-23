@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Brand } from "@/components/Brand";
 import { LogoMark } from "@/components/Icons";
 import { TestPage } from "@/components/TestPage";
@@ -12,6 +12,7 @@ interface Props {
   target: ScanRequest;
   page: PageId;
   code: string;
+  errorLog: ReactNode;
   onCode: (code: string) => void;
   onOpen: (page: PageId) => void;
   onOutcome: (page: PageId, outcome: string) => void;
@@ -98,6 +99,7 @@ export function Workspace(props: Props) {
             <span className="m c max-w-full px-3.5 py-2 wrap-anywhere">{scan.model}</span>
           </header>
           <p className="q -mt-2 max-w-[720px]">{PAGES[page].about}</p>
+          {capability.status !== "coming_later" && props.errorLog}
           {isOpen(capability.status) ? (
             <TestPage
               key={page}

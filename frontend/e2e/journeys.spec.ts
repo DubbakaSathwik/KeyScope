@@ -122,6 +122,26 @@ test("a used-up quota is explained and tried again only on request", async ({ ap
   await expect.poll(async () => (await app.calls()).length).toBe(before + 1);
 });
 
+test("the Error button shows the provider's own words and hides the key", async ({ app }) => {
+  const { page } = app;
+  await app.openPages(`gemini-demo-${app.tag}`);
+  await app.run(`quota ${GOOD_KEY}`);
+  await app.button("Error (1)").click();
+  const details = page.getByRole("group", { name: "Error details" });
+  await expect(details).toContainText("Provider replied: 429");
+  await expect(details).toContainText("limit: 20");
+  await expect(details).toContainText("quota [key hidden]");
+  await expect(details).toContainText("Step 3 of 3");
+  await expect(details).not.toContainText(GOOD_KEY);
+});
+
+test("a speech model does not open the text page", async ({ app }) => {
+  await app.start();
+  await app.scan(`gemini-3.8-flash-tts-${app.tag}`);
+  await expect(app.page.getByText(/no page that fits this model/)).toBeVisible();
+  expect(await app.calls()).toHaveLength(1);
+});
+
 test("a slow scan can be cancelled", async ({ app }) => {
   await app.start();
   await app.scan(`gemini-slow-${app.tag}`);

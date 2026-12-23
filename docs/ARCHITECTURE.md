@@ -42,7 +42,9 @@ POST bodies are JSON and reject unknown fields. The visitor key travels in the b
 Capability ids: `text, vision, imagegen, videogen, videoan, audio, pdf, tools`.
 Status values: `supported, not_supported, needs_paid_plan, not_verified, coming_later`.
 
-Errors always look like `{"error": {"code", "message"}}`:
+Scan and test replies, and their errors, also carry `calls`: one entry per provider call with method, url, sent, status, reply and elapsed_ms. The Error panel shows these. Judge and helper calls use the owner's key, so theirs are never listed.
+
+Errors always look like `{"error": {"code", "message"}, "calls": []}`:
 
 | Code | HTTP | Meaning |
 | --- | --- | --- |
@@ -107,7 +109,7 @@ States added to the design, using existing components:
 Without the first two, scanning and testing still work and the judge reports itself unavailable. The browser needs no variables.
 
 ## Security
-Same-origin only, no CORS. Content Security Policy with script hashes, no framing, no referrer. Constant-time code comparison. Generic validation errors. HTTP client logging reduced so keys never appear. Provider error text is mapped to our own messages, never passed through.
+Same-origin only, no CORS. Content Security Policy with script hashes, no framing, no referrer. Constant-time code comparison. Generic validation errors. HTTP client logging reduced so keys never appear. The main message is always our own wording. The provider's exact reply appears only in the Error panel, shortened, as plain text and with the visitor's key removed.
 
 ## Capacity
 Work is mostly waiting on providers, so one small instance suits 60 users. Images are the memory risk, so only 4 image requests run at once (2 per visitor); the rest wait up to 30 seconds. See TEST_REPORT.md. Upgrade path: a paid Render instance, no code change. More than one instance would need shared rate limits.

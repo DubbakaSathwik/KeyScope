@@ -1,6 +1,6 @@
 """One error type and one error format for the whole API."""
 
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi.responses import JSONResponse
 
@@ -52,10 +52,10 @@ class AppError(Exception):
         self.message = message or default
         super().__init__(code)
 
-    def response(self) -> JSONResponse:
+    def response(self, calls: list[Any] | None = None) -> JSONResponse:
         headers = {"Retry-After": "60"} if self.code == "rate_limited" else None
         return JSONResponse(
-            {"error": {"code": self.code, "message": self.message}},
+            {"error": {"code": self.code, "message": self.message}, "calls": calls or []},
             status_code=self.status,
             headers=headers,
         )

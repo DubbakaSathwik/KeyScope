@@ -5,12 +5,14 @@ import {
   api,
   isCancelled,
   toApiError,
+  watchLog,
   watchWaking,
   type ApiError,
   type ScanRequest,
   type ScanResult,
 } from "@/lib/api";
 import { afterRun, type PageId } from "@/lib/capabilities";
+import { LOG_SIZE, type LogEntry } from "@/lib/log";
 import { detectProvider } from "@/lib/provider";
 import {
   forgetModel,
@@ -19,6 +21,7 @@ import {
   rememberModel,
   rememberTerms,
 } from "@/lib/storage";
+import { ErrorLog } from "./ErrorLog";
 import { Landing } from "@/screens/Landing";
 import { Results } from "@/screens/Results";
 import { Scan } from "@/screens/Scan";
@@ -45,11 +48,13 @@ export function App() {
   const [code, setCode] = useState("");
   const [toast, setToast] = useState("");
   const [waking, setWaking] = useState(false);
+  const [log, setLog] = useState<LogEntry[]>([]);
   const request = useRef<AbortController>(null);
   const first = useRef(true);
 
   useEffect(() => {
     watchWaking(setWaking);
+    watchLog((entry) => setLog((now) => [entry, ...now].slice(0, LOG_SIZE)));
     const onBack = (event: PopStateEvent) => {
       request.current?.abort();
       const saved = (event.state as { keyscope?: Place } | null)?.keyscope;
@@ -129,6 +134,7 @@ export function App() {
     setScan(null);
     setProblem(null);
     setCode("");
+    setLog([]);
     forgetModel();
     go("landing");
     setToast("Session cleared");
@@ -140,10 +146,12 @@ export function App() {
     go("setup");
   };
   const rescan = () => target && void startScan(target);
+  const errorLog = <ErrorLog log={log} onClear={() => setLog([])} onToast={setToast} />;
   const setup = (
     <Setup
       entry={entry}
       problem={problem}
+      errorLog={problem && errorLog}
       code={code}
       onChange={(change) => {
         // A new key may belong to another provider, so an earlier choice is dropped.
@@ -204,6 +212,7 @@ export function App() {
             target={target}
             page={place.page}
             code={code}
+            errorLog={errorLog}
             onCode={setCode}
             onOpen={(page) => page !== place.page && go("work", page)}
             onOutcome={(page, outcome) =>

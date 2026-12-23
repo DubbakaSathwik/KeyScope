@@ -2,6 +2,7 @@
 
 import base64
 import binascii
+import time
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -9,6 +10,7 @@ import httpx
 
 from ..errors import AppError
 from ..schemas import ImageType
+from ..trace import record
 
 MAX_IMAGE = 4 * 1024 * 1024
 
@@ -30,6 +32,7 @@ class ModelInfo:
     display_name: str
     can_chat: bool
     makes_images: bool
+    makes_audio: bool = False
 
 
 @dataclass(frozen=True)
@@ -63,12 +66,19 @@ async def call(
     timeout: float,  # noqa: ASYNC109
     json: Any = None,
 ) -> httpx.Response:
+    started = time.monotonic()
+    reply, problem = None, "Cancelled before the provider replied."
     try:
-        return await http.request(method, url, headers=headers, json=json, timeout=timeout)
+        reply = await http.request(method, url, headers=headers, json=json, timeout=timeout)
+        return reply
     except httpx.TimeoutException:
+        problem = f"No reply within {timeout:g} seconds."
         raise AppError("provider_timeout") from None
-    except httpx.HTTPError:
+    except httpx.HTTPError as error:
+        problem = f"The connection failed ({type(error).__name__})."
         raise AppError("provider_error") from None
+    finally:
+        record(method, url, json, reply, problem, round((time.monotonic() - started) * 1000))
 
 
 def read_json(response: httpx.Response) -> dict[str, Any]:

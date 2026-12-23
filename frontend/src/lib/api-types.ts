@@ -178,6 +178,11 @@ export interface components {
     /** ErrorResponse */
     ErrorResponse: {
       error: components["schemas"]["ErrorBody"];
+      /**
+       * Calls
+       * @default []
+       */
+      calls: components["schemas"]["ProviderCall"][];
     };
     /** HealthResponse */
     HealthResponse: {
@@ -209,6 +214,8 @@ export interface components {
       mime_type: "image/png" | "image/jpeg" | "image/webp";
       /** Elapsed Ms */
       elapsed_ms: number;
+      /** Calls */
+      calls: components["schemas"]["ProviderCall"][];
     };
     /**
      * JudgeRequest
@@ -244,6 +251,24 @@ export interface components {
       /** Prompt */
       prompt: string;
     };
+    /**
+     * ProviderCall
+     * @description One call to the visitor's provider, for the Error panel. Never contains the key.
+     */
+    ProviderCall: {
+      /** Method */
+      method: string;
+      /** Url */
+      url: string;
+      /** Sent */
+      sent: string;
+      /** Status */
+      status: number | null;
+      /** Reply */
+      reply: string;
+      /** Elapsed Ms */
+      elapsed_ms: number;
+    };
     /** ScanRequest */
     ScanRequest: {
       /**
@@ -272,6 +297,8 @@ export interface components {
       display_name: string;
       /** Capabilities */
       capabilities: components["schemas"]["Capability"][];
+      /** Calls */
+      calls: components["schemas"]["ProviderCall"][];
     };
     /** Score */
     Score: {
@@ -291,6 +318,8 @@ export interface components {
       truncated: boolean;
       /** Elapsed Ms */
       elapsed_ms: number;
+      /** Calls */
+      calls: components["schemas"]["ProviderCall"][];
     };
     /** VisionRequest */
     VisionRequest: {

@@ -67,6 +67,17 @@ class HelperRequest(Strict):
     question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 
 
+class ProviderCall(BaseModel):
+    """One call to the visitor's provider, for the Error panel. Never contains the key."""
+
+    method: str
+    url: str
+    sent: str
+    status: int | None
+    reply: str
+    elapsed_ms: int
+
+
 class Capability(BaseModel):
     id: CapabilityId
     status: Status
@@ -78,18 +89,21 @@ class ScanResponse(BaseModel):
     model: str
     display_name: str
     capabilities: list[Capability]
+    calls: list[ProviderCall]
 
 
 class TextResponse(BaseModel):
     text: str
     truncated: bool
     elapsed_ms: int
+    calls: list[ProviderCall]
 
 
 class ImageResponse(BaseModel):
     image_base64: str
     mime_type: ImageType
     elapsed_ms: int
+    calls: list[ProviderCall]
 
 
 class AccessResponse(BaseModel):
@@ -121,3 +135,4 @@ class ErrorBody(BaseModel):
 
 class ErrorResponse(BaseModel):
     error: ErrorBody
+    calls: list[ProviderCall] = []

@@ -18,6 +18,7 @@ from .schemas import (
     JudgeRequest,
     JudgeResponse,
     PromptRequest,
+    ProviderCall,
     ProviderName,
     ScanRequest,
     ScanResponse,
@@ -27,6 +28,7 @@ from .schemas import (
 from .security import limit_owner_key, require_access, visitor_address
 from .services import owner
 from .services.scan import scan as run_scan
+from .trace import recording
 
 router = APIRouter(prefix="/api/v1", responses={"4XX": {"model": ErrorResponse}})
 
@@ -69,6 +71,16 @@ async def _while_connected[T](request: Request, work: Coroutine[Any, Any, T]) ->
         await asyncio.gather(task, watch, return_exceptions=True)
 
 
+async def _for_visitor[T](
+    request: Request, body: ScanRequest, work: Coroutine[Any, Any, T]
+) -> tuple[T, list[ProviderCall]]:
+    """Run provider calls on the visitor's key and keep a record of them for the Error panel."""
+    calls: list[ProviderCall] = []
+    request.state.calls = calls  # Read by the error handler too.
+    with recording(calls, body.api_key.get_secret_value()):
+        return await _while_connected(request, work), calls
+
+
 def _since(started: float) -> int:
     return round((time.monotonic() - started) * 1000)
 
@@ -77,11 +89,15 @@ def _since(started: float) -> int:
 async def scan(body: ScanRequest, found: Providers, request: Request) -> ScanResponse:
     provider = found[body.provider]
     model = provider.clean_model(body.model)
-    name, capabilities = await _while_connected(
-        request, run_scan(provider, body.api_key.get_secret_value(), model)
+    (name, capabilities), calls = await _for_visitor(
+        request, body, run_scan(provider, body.api_key.get_secret_value(), model)
     )
     return ScanResponse(
-        provider=body.provider, model=model, display_name=name, capabilities=capabilities
+        provider=body.provider,
+        model=model,
+        display_name=name,
+        capabilities=capabilities,
+        calls=calls,
     )
 
 
@@ -90,10 +106,12 @@ async def test_text(body: PromptRequest, found: Providers, request: Request) -> 
     provider = found[body.provider]
     model = provider.clean_model(body.model)
     started = time.monotonic()
-    result = await _while_connected(
-        request, provider.text(body.api_key.get_secret_value(), model, body.prompt)
+    result, calls = await _for_visitor(
+        request, body, provider.text(body.api_key.get_secret_value(), model, body.prompt)
     )
-    return TextResponse(text=result.text, truncated=result.truncated, elapsed_ms=_since(started))
+    return TextResponse(
+        text=result.text, truncated=result.truncated, elapsed_ms=_since(started), calls=calls
+    )
 
 
 @router.post("/test/vision", dependencies=[Depends(limit_test)])
@@ -102,10 +120,12 @@ async def test_vision(body: VisionRequest, found: Providers, request: Request) -
     model = provider.clean_model(body.model)
     picture = visitor_picture(body.image_base64, body.mime_type)
     started = time.monotonic()
-    result = await _while_connected(
-        request, provider.text(body.api_key.get_secret_value(), model, body.prompt, picture)
+    result, calls = await _for_visitor(
+        request, body, provider.text(body.api_key.get_secret_value(), model, body.prompt, picture)
     )
-    return TextResponse(text=result.text, truncated=result.truncated, elapsed_ms=_since(started))
+    return TextResponse(
+        text=result.text, truncated=result.truncated, elapsed_ms=_since(started), calls=calls
+    )
 
 
 @router.post("/test/image", dependencies=[Depends(limit_test)])
@@ -113,11 +133,14 @@ async def test_image(body: PromptRequest, found: Providers, request: Request) ->
     provider = found[body.provider]
     model = provider.clean_model(body.model)
     started = time.monotonic()
-    picture = await _while_connected(
-        request, provider.image(body.api_key.get_secret_value(), model, body.prompt)
+    picture, calls = await _for_visitor(
+        request, body, provider.image(body.api_key.get_secret_value(), model, body.prompt)
     )
     return ImageResponse(
-        image_base64=picture.data, mime_type=picture.mime_type, elapsed_ms=_since(started)
+        image_base64=picture.data,
+        mime_type=picture.mime_type,
+        elapsed_ms=_since(started),
+        calls=calls,
     )
 
 

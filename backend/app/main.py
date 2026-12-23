@@ -32,8 +32,9 @@ FIELDS = {
 }
 
 
-async def on_app_error(_: Request, error: Exception) -> JSONResponse:
-    return cast(AppError, error).response()
+async def on_app_error(request: Request, error: Exception) -> JSONResponse:
+    calls = [item.model_dump() for item in getattr(request.state, "calls", [])]
+    return cast(AppError, error).response(calls)
 
 
 async def on_invalid(_: Request, error: Exception) -> JSONResponse:

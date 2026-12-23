@@ -160,8 +160,9 @@ def test_no_secret_in_logs_or_replies(
     replies.append(client.post("/api/v1/helper", json={"question": "Hi"}, headers=head))
     replies.append(client.get(f"/api/v1/{VISITOR_KEY}"))
     seen = caplog.text + "".join(r.text + str(r.headers) for r in replies)
-    for secret in (VISITOR_KEY, OWNER_KEY, CODE, "private words"):
+    for secret in (VISITOR_KEY, OWNER_KEY, CODE):
         assert secret not in seen
+    assert "private words" not in caplog.text
     assert "unexpected RuntimeError" in caplog.text
 
 

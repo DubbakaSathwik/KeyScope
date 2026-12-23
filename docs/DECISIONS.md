@@ -42,6 +42,8 @@ Newest wins. Owner decisions override the original product document and master p
 | D-23 | Image requests queue: 4 at once, 2 per visitor | 60 large photos at once stopped a 512 MB server |
 | D-24 | `cf-connecting-ip` carries the visitor address on Render | Expected from Render's Cloudflare edge, **not confirmed**. `scripts/check_live.py` tests it after deploying |
 | D-25 | CodeQL instead of Semgrep, weekly | Built into GitHub and free while the repository is public |
+| D-26 | An Error button above the input shows each request, the provider's reply, status codes and times | Owner's request. Keys are removed on the server; the log lives in page memory only |
+| D-27 | Speech and music models do not open the text page | Found in the owner's live test: `gemini-3.8-flash-tts` replies with audio only |
 
 ## Assumptions
 - The access code is long (at least 12 characters) and the owner changes it if it leaks.

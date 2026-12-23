@@ -28,6 +28,20 @@ select {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.log {
+  margin: 0;
+  padding: 18px 20px;
+  max-height: 50vh;
+  overflow: auto;
+  border-radius: 16px;
+  background: #0a0a0a;
+  color: #fff;
+  font:
+    12px/1.6 "JetBrains Mono",
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .stage.scroll {
   justify-content: flex-start;
   max-height: 60vh;
@@ -49,7 +63,8 @@ h2:focus {
 .tabs button:focus-visible,
 .links a:focus-visible,
 summary:focus-visible,
-.stage:focus-visible {
+.stage:focus-visible,
+.log:focus-visible {
   outline: 2px solid #0a0a0a;
   outline-offset: 2px;
 }

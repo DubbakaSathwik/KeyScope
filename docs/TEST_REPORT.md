@@ -1,13 +1,13 @@
 # Test report
 
-2026-12-22, in the cloud workspace. **All provider replies below come from a stand-in. No real model has answered yet (T-304).**
+2026-12-22, updated 2026-12-23 with the Error panel. **All provider replies below come from a stand-in. No real model has answered yet (T-304).**
 
 | Check | Result |
 | --- | --- |
-| Back-end tests | 123 passed, 98% coverage |
-| Front-end tests | 30 passed |
-| Browser tests against the Docker image | 30 passed: 15 tests at 1280x800 and 390x844, Chromium |
-| Accessibility | axe rules (WCAG 2.2 A and AA, best practice) on 12 screens and states at both sizes: no violations |
+| Back-end tests | 131 passed, 99% coverage |
+| Front-end tests | 32 passed |
+| Browser tests against the Docker image | 34 passed: 17 tests at 1280x800 and 390x844, Chromium |
+| Accessibility | axe rules (WCAG 2.2 A and AA, best practice) on 13 screens and states at both sizes: no violations |
 | Code quality | ruff, strict mypy, ESLint, Prettier and TypeScript clean |
 | Security tools | Bandit clean; pip-audit and npm audit: no known vulnerabilities; gitleaks: only two made-up test keys |
 | Workflow files | actionlint clean; first CI run on GitHub passed. The weekly scan and live-site check have not run there yet |

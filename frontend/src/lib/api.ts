@@ -1,4 +1,5 @@
 import type { components } from "./api-types";
+import type { LogEntry, ProviderCall } from "./log";
 
 type Schemas = components["schemas"];
 export type Capability = Schemas["Capability"];
@@ -44,6 +45,12 @@ export const resetContact = (time = Date.now()) => {
   lastContact = time;
 };
 
+let onLog: (entry: LogEntry) => void = () => {};
+let entries = 0;
+export const watchLog = (listener: (entry: LogEntry) => void) => {
+  onLog = listener;
+};
+
 const pause = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
     const stop = () => {
@@ -81,11 +88,45 @@ async function wake(signal?: AbortSignal): Promise<void> {
   }
 }
 
-async function post<T>(
-  path: string,
-  body: unknown,
-  options: { signal?: AbortSignal; code?: string } = {},
-): Promise<T> {
+interface Options {
+  signal?: AbortSignal;
+  code?: string;
+}
+interface Seen {
+  status: number | null;
+  calls: ProviderCall[];
+}
+
+/** Sends one request and notes how it went. What was typed as key or code is never noted. */
+async function post<T>(path: string, body: unknown, options: Options = {}): Promise<T> {
+  const time = new Date().toLocaleTimeString("en-GB");
+  const started = performance.now();
+  const seen: Seen = { status: null, calls: [] };
+  const note = (code: string, message = "") =>
+    onLog({
+      id: ++entries,
+      time,
+      path: `/api/v1/${path}`,
+      code,
+      message,
+      ms: Math.round(performance.now() - started),
+      ...seen,
+    });
+  try {
+    const result = await send<T>(path, body, options, seen);
+    note("ok");
+    return result;
+  } catch (error) {
+    if (isCancelled(error)) note("cancelled", "You cancelled this.");
+    else {
+      const failure = toApiError(error);
+      note(failure.code, failure.message);
+    }
+    throw error;
+  }
+}
+
+async function send<T>(path: string, body: unknown, options: Options, seen: Seen): Promise<T> {
   // Browsers refuse other characters in a header, and the server never accepts such a code.
   if (options.code && !/^[ -~]+$/.test(options.code))
     throw new ApiError("access_denied", "That access code is not right.");
@@ -111,6 +152,8 @@ async function post<T>(
     if (isCancelled(error)) throw error;
     throw new ApiError("unreachable", UNREACHABLE);
   }
+  seen.status = reply.status;
+  seen.calls = (data as Partial<Seen> | null)?.calls ?? [];
   if (reply.ok && data) {
     lastContact = Date.now();
     return data as T;

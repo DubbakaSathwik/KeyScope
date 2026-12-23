@@ -11,7 +11,8 @@ export const viewport: Viewport = { themeColor: "#ffffff" };
 export default function Layout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      {/* Browser extensions often add attributes to the body before the page loads. */}
+      <body suppressHydrationWarning>{children}</body>
     </html>
   );
 }

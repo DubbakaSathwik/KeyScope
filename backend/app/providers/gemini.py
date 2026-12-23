@@ -23,6 +23,8 @@ BLOCKED = {
 NO_FREE_QUOTA = re.compile(r"limit: 0(?![\d.])")
 BILLING = re.compile(r"billed users|enable billing|paid plan|billing account", re.I)
 IMAGE_MODEL = re.compile(r"image|banana", re.I)
+AUDIO_MODEL = re.compile(r"(^|-)tts(-|$)|native-audio|^lyria", re.I)
+AUDIO_ONLY = "This model replies with audio, not text."
 
 
 class Gemini:
@@ -54,10 +56,12 @@ class Gemini:
         data = read_json(response)
         methods = data.get("supportedGenerationMethods") or []
         can_generate = "generateContent" in methods
+        audio = can_generate and bool(AUDIO_MODEL.search(model))
         return ModelInfo(
             display_name=str(data.get("displayName") or model)[:128],
-            can_chat=can_generate,
+            can_chat=can_generate and not audio,
             makes_images=can_generate and bool(IMAGE_MODEL.search(model)),
+            makes_audio=audio,
         )
 
     async def _generate(
@@ -85,7 +89,7 @@ class Gemini:
         return read_json(response)
 
     async def probe(self, key: str, model: str, picture: Picture | None = None) -> None:
-        await self._generate(
+        data = await self._generate(
             key,
             model,
             "Reply with OK.",
@@ -93,6 +97,8 @@ class Gemini:
             {"maxOutputTokens": 16},
             self.settings.probe_timeout,
         )
+        if _is_audio(data):
+            raise AppError("unsupported", AUDIO_ONLY)
 
     async def text(
         self, key: str, model: str, prompt: str, picture: Picture | None = None
@@ -102,6 +108,8 @@ class Gemini:
         )
         parts, finish = _first_answer(data)
         text = "".join(str(part.get("text") or "") for part in parts).strip()
+        if not text and _is_audio(data):
+            raise AppError("unsupported", AUDIO_ONLY)
         if not text:
             raise _empty(finish)
         return TextResult(text, finish == "MAX_TOKENS")
@@ -130,6 +138,13 @@ def _first_answer(data: dict[str, Any]) -> tuple[list[dict[str, Any]], str]:
     candidate = (data.get("candidates") or [{}])[0]
     parts = (candidate.get("content") or {}).get("parts") or []
     return [part for part in parts if not part.get("thought")], candidate.get("finishReason", "")
+
+
+def _is_audio(data: dict[str, Any]) -> bool:
+    candidate = (data.get("candidates") or [{}])[0]
+    parts = (candidate.get("content") or {}).get("parts") or []
+    kinds = [str((part.get("inlineData") or {}).get("mimeType") or "") for part in parts]
+    return any(kind.startswith("audio/") for kind in kinds)
 
 
 def _empty(finish: str) -> AppError:
