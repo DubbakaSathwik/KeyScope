@@ -23,7 +23,7 @@ log = logging.getLogger("keyscope")
 MAX_BODY = 384 * 1024
 MAX_FILE_BODY = 6 * 1024 * 1024
 BODY_TIMEOUT = 60.0
-FILE_PATHS = {f"/api/v1/test/{name}" for name in ("vision", "image", "speech", "listen")}
+FILE_PATHS = {f"/api/v1/test/{name}" for name in ("vision", "image", "speech", "listen", "any")}
 WINDOW = 60.0
 
 

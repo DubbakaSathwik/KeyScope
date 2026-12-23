@@ -39,6 +39,7 @@ POST bodies are JSON and reject unknown fields. The visitor key travels in the b
 | `POST /api/v1/test/speech` | provider, api_key, model, prompt (up to 1,000 characters), voice | audio_base64, mime_type, elapsed_ms |
 | `POST /api/v1/test/listen` | provider, api_key, model, prompt, audio_base64, mime_type | text, elapsed_ms, truncated |
 | `POST /api/v1/models` | provider, api_key | models[{id, name, kind: text, image, speech or other}] |
+| `POST /api/v1/test/any` | api_key, method, url, headers, body, with `KEYSCOPE_KEY_HERE` where the key goes | verdict: works, refused, no_quota or unclear; message, status, text, media_base64, mime_type, links, elapsed_ms |
 | `POST /api/v1/access` | header `X-Access-Code` | `{ok}` |
 | `POST /api/v1/judge` | header `X-Access-Code`; question, answer | scores[{name, value}], comment |
 | `POST /api/v1/helper` | header `X-Access-Code`; question | answer |

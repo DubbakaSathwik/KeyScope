@@ -48,6 +48,9 @@ Newest wins. Owner decisions override the original product document and master p
 | D-29 | Audio works with Gemini only. Models with `tts` in the name speak; other text models are checked with one second of silence. A scan never makes speech. Text to speak is limited to 1,000 characters, and recordings to 4 MB | Owner's request. Speech costs money, and long speech would use up the free server's memory |
 | D-30 | Gemini sends raw sound, so the server adds a WAV header. The older `prebuiltVoiceConfig` field is used because Google says it works for both old and new speech models | Browsers cannot play raw sound |
 | D-31 | Model kinds in the list are guessed from names. The scan decides what really works. NVIDIA shows its list to anyone and leaves image models out | Providers do not say what each model makes |
+| D-32 | Any provider is open to all visitors, with no access code. The cURL example is read in the browser by ordinary code and never run. JSON examples only: no forms, files or user names | Owner's decision: visitors use free keys at their own risk |
+| D-33 | The server calls only public https sites on port 443, at the exact IPv4 address it checked, with the certificate checked against the name. No redirects, no kept cookies or connections, and replies up to 8 MB | A visitor chooses the address, so it could otherwise be used to reach private systems |
+| D-34 | The result comes from the status code and a few common words. A plain GET is never called working | Providers report bad keys in different ways |
 
 ## Assumptions
 - The access code is long (at least 12 characters) and the owner changes it if it leaks.

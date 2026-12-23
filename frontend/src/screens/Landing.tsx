@@ -49,7 +49,10 @@ const FAQ = [
     "Is my API key stored?",
     "No. Your key stays in the open page. Each call passes through our server to your provider, and the server keeps nothing.",
   ],
-  ["Which providers work?", "Gemini and NVIDIA. Others follow one at a time."],
+  [
+    "Which providers work?",
+    "Gemini and NVIDIA have full test pages. For any other provider, paste its cURL example to check a key.",
+  ],
   [
     "Will testing cost money?",
     "It can. Calls are billed by your provider to your key. Images and speech usually cost the most.",

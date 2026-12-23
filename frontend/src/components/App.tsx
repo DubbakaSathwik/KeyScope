@@ -36,7 +36,7 @@ interface Place {
 }
 
 const HOME: Place = { screen: "landing", page: "text" };
-const EMPTY: Entry = { apiKey: "", model: "", provider: "" };
+const EMPTY: Entry = { apiKey: "", model: "", provider: "", curl: "" };
 
 /** All state lives here, in memory. The key and access code are never written anywhere else. */
 export function App() {
@@ -123,7 +123,7 @@ export function App() {
   function scanEntry() {
     const provider = entry.provider || detectProvider(entry.apiKey);
     if (!entry.apiKey.trim() || !entry.model.trim()) return setToast("Add a key and a model name");
-    if (!provider) return setToast("Choose a provider first");
+    if (!provider || provider === "any") return setToast("Choose a provider first");
     void startScan({ provider, api_key: entry.apiKey.trim(), model: entry.model.trim() });
   }
 
@@ -151,11 +151,13 @@ export function App() {
     <Setup
       entry={entry}
       problem={problem}
-      errorLog={problem && errorLog}
+      errorLog={(problem || entry.provider === "any") && errorLog}
+      onToast={setToast}
       code={code}
       onChange={(change) => {
         // A new key may belong to another provider, so an earlier choice is dropped.
-        const reset = change.apiKey !== undefined && detectProvider(change.apiKey);
+        const reset =
+          entry.provider !== "any" && change.apiKey !== undefined && detectProvider(change.apiKey);
         setEntry({ ...entry, ...change, ...(reset && { provider: "" as const }) });
       }}
       onCode={setCode}

@@ -19,6 +19,7 @@ from .providers.nvidia import Nvidia
 from .routes import router
 from .schemas import HealthResponse
 from .security import Limits, ProtectionMiddleware, site_policy
+from .services.any_provider import direct_client
 
 FIELDS = {
     "provider": "provider",
@@ -30,6 +31,8 @@ FIELDS = {
     "audio_base64": "recording",
     "voice": "voice",
     "mime_type": "file type",
+    "url": "address in the example",
+    "headers": "headers in the example",
     "question": "question",
     "answer": "answer",
 }
@@ -68,11 +71,13 @@ def create_app(
     logging.getLogger("httpcore").setLevel(logging.WARNING)
 
     http = httpx.AsyncClient(transport=transport, follow_redirects=False)
+    direct = direct_client(transport)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
         await http.aclose()
+        await direct.aclose()
 
     production = settings.app_env == "production"
     app = FastAPI(
@@ -86,6 +91,7 @@ def create_app(
     app.state.settings = settings
     app.state.limits = Limits()
     app.state.nvidia = nvidia
+    app.state.direct = direct
     app.state.providers = {"gemini": Gemini(http, settings), "nvidia": nvidia}
 
     app.add_exception_handler(AppError, on_app_error)

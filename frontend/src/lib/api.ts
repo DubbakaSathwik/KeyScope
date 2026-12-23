@@ -7,6 +7,7 @@ export type ScanRequest = Schemas["ScanRequest"];
 export type ScanResult = Schemas["ScanResponse"];
 export type TextResult = Schemas["TextResponse"];
 export type ImageResult = Schemas["ImageResponse"];
+export type AnyResult = Schemas["AnyResponse"];
 export type AudioResult = Schemas["AudioResponse"];
 export type ModelItem = Schemas["ModelItem"];
 export type Voice = NonNullable<Schemas["SpeechRequest"]["voice"]>;
@@ -180,6 +181,8 @@ export const api = {
     post<AudioResult>("test/speech", body, { signal }),
   listen: (body: Schemas["ListenRequest"], signal?: AbortSignal) =>
     post<TextResult>("test/listen", body, { signal }),
+  any: (body: Schemas["AnyRequest"], signal?: AbortSignal) =>
+    post<AnyResult>("test/any", body, { signal }),
   models: (body: Schemas["KeyRequest"], signal?: AbortSignal) =>
     post<Schemas["ModelsResponse"]>("models", body, { signal }),
   access: (code: string) => post<Schemas["AccessResponse"]>("access", {}, { code }),

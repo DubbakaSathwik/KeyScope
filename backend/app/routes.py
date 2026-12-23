@@ -11,6 +11,8 @@ from .errors import AppError
 from .providers.base import Provider, visitor_picture, visitor_recording
 from .schemas import (
     AccessResponse,
+    AnyRequest,
+    AnyResponse,
     AudioResponse,
     AudioType,
     ChatRequest,
@@ -35,6 +37,7 @@ from .schemas import (
 )
 from .security import limit_owner_key, require_access, visitor_address
 from .services import owner
+from .services.any_provider import try_key
 from .services.scan import scan as run_scan
 from .trace import recording
 
@@ -80,7 +83,7 @@ async def _while_connected[T](request: Request, work: Coroutine[Any, Any, T]) ->
 
 
 async def _for_visitor[T](
-    request: Request, body: KeyRequest, work: Coroutine[Any, Any, T]
+    request: Request, body: KeyRequest | AnyRequest, work: Coroutine[Any, Any, T]
 ) -> tuple[T, list[ProviderCall]]:
     """Run provider calls on the visitor's key and keep a record of them for the Error panel."""
     calls: list[ProviderCall] = []
@@ -177,6 +180,26 @@ async def test_listen(body: ListenRequest, found: Providers, request: Request) -
     )
     return TextResponse(
         text=result.text, truncated=result.truncated, elapsed_ms=_since(started), calls=calls
+    )
+
+
+@router.post("/test/any", dependencies=[Depends(limit_test)])
+async def test_any(body: AnyRequest, request: Request) -> AnyResponse:
+    state = request.app.state
+    started = time.monotonic()
+    found, calls = await _for_visitor(
+        request, body, try_key(state.direct, body, state.settings.image_timeout)
+    )
+    return AnyResponse(
+        verdict=found.verdict,
+        message=found.message,
+        status=found.status,
+        text=found.text,
+        media_base64=found.media.data if found.media else None,
+        mime_type=found.media.mime_type if found.media else None,
+        links=found.links,
+        elapsed_ms=_since(started),
+        calls=calls,
     )
 
 

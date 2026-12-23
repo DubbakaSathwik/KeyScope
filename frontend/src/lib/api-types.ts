@@ -123,6 +123,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/test/any": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Test Any */
+    post: operations["test_any_api_v1_test_any_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/test/vision": {
     parameters: {
       query?: never;
@@ -220,6 +237,59 @@ export interface components {
        * @constant
        */
       ok: true;
+    };
+    /**
+     * AnyRequest
+     * @description One request in the format of any provider. KEY_MARK stands where the key goes.
+     */
+    AnyRequest: {
+      /**
+       * Api Key
+       * Format: password
+       */
+      api_key: string;
+      /**
+       * Method
+       * @enum {string}
+       */
+      method: "GET" | "POST";
+      /** Url */
+      url: string;
+      /** Headers */
+      headers: {
+        [key: string]: string;
+      };
+      /** Body */
+      body?: {
+        [key: string]: unknown;
+      } | null;
+    };
+    /** AnyResponse */
+    AnyResponse: {
+      /**
+       * Verdict
+       * @enum {string}
+       */
+      verdict: "works" | "refused" | "no_quota" | "unclear";
+      /** Message */
+      message: string;
+      /** Status */
+      status: number;
+      /** Text */
+      text: string;
+      /** Media Base64 */
+      media_base64: string | null;
+      /** Mime Type */
+      mime_type:
+        | ("image/png" | "image/jpeg" | "image/webp")
+        | ("audio/mpeg" | "audio/wav" | "audio/ogg" | "audio/flac" | "audio/mp4")
+        | null;
+      /** Links */
+      links: string[];
+      /** Elapsed Ms */
+      elapsed_ms: number;
+      /** Calls */
+      calls: components["schemas"]["ProviderCall"][];
     };
     /** AudioResponse */
     AudioResponse: {
@@ -764,6 +834,39 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["TextResponse"];
+        };
+      };
+      /** @description Client Error */
+      "4XX": {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
+  test_any_api_v1_test_any_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AnyRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AnyResponse"];
         };
       };
       /** @description Client Error */

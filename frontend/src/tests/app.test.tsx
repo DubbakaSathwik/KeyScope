@@ -405,3 +405,69 @@ test("models are listed on request, by what they do, and a new key clears the li
   await user.type(screen.getByLabelText("API key"), "x");
   expect(screen.queryByLabelText("Your models")).toBeNull();
 });
+
+const CURL = `curl https://api.example.com/$ACCOUNT_ID/chat -H "Authorization: Bearer $API_KEY" -d '{"model": "small", "messages": [{"role": "user", "content": "Hi"}]}'`;
+const tested = (verdict: string, text: string) => ({
+  verdict,
+  message: "Said the provider.",
+  status: 200,
+  text,
+  media_base64: null,
+  mime_type: null,
+  links: [],
+  elapsed_ms: 900,
+  calls: [],
+});
+
+test("any provider: the example, key and model make one request, and only on request", async () => {
+  routes["test/any"] = () => tested("works", "Hello back");
+  const user = await toSetup();
+  await user.selectOptions(screen.getByLabelText("Provider"), "any");
+  await user.type(screen.getByLabelText("API key"), KEY);
+  expect(screen.getByLabelText("Provider")).toHaveValue("any"); // Even for a known kind of key.
+  await user.click(screen.getByLabelText("cURL example"));
+  await user.paste(CURL);
+  expect(screen.getByText(/Sends to api.example.com, with your key in the Auth/)).toBeVisible();
+  expect(screen.getByLabelText("Model name")).toHaveAttribute("placeholder", "small");
+  expect(screen.getByLabelText("Message")).toHaveValue("Hi");
+  await user.type(screen.getByLabelText("Model name"), "large{Enter}");
+  await user.click(button("Test key"));
+  expect(screen.getByText("Fill in ACCOUNT_ID first")).toBeInTheDocument();
+  expect(calls).toEqual([]);
+  await user.type(screen.getByLabelText("ACCOUNT_ID"), "42");
+  await user.click(button("Test key"));
+  expect(await screen.findByRole("heading", { name: "Key works" })).toBeVisible();
+  expect(screen.getByText("Hello back")).toBeVisible();
+  expect(calls).toEqual([
+    {
+      path: "test/any",
+      body: {
+        api_key: KEY,
+        method: "POST",
+        url: "https://api.example.com/42/chat",
+        headers: { Authorization: "Bearer KEYSCOPE_KEY_HERE" },
+        body: { model: "large", messages: [{ role: "user", content: "Hi" }] },
+      },
+    },
+  ]);
+  await user.type(screen.getByLabelText("API key"), "x");
+  expect(screen.queryByRole("heading", { name: "Key works" })).toBeNull();
+});
+
+test("any provider: a bad example is explained, and failures keep the form", async () => {
+  routes["test/any"] = () => fail("invalid_request", "Only public https addresses can be tested.");
+  const user = await toSetup();
+  await user.selectOptions(screen.getByLabelText("Provider"), "any");
+  await user.type(screen.getByLabelText("API key"), "sk-1");
+  await user.click(screen.getByLabelText("cURL example"));
+  await user.paste("const a = 1;");
+  expect(screen.getByText(/starts with the word curl/)).toBeVisible();
+  await user.click(button("Test key"));
+  expect(calls).toEqual([]);
+  await user.clear(screen.getByLabelText("cURL example"));
+  await user.click(screen.getByLabelText("cURL example"));
+  await user.paste(CURL.replace("/$ACCOUNT_ID", ""));
+  await user.click(button("Test key"));
+  expect(await screen.findByText(/Only public https/)).toBeVisible();
+  expect(screen.getByLabelText("API key")).toHaveValue("sk-1");
+});

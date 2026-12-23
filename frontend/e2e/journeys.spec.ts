@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { readFile } from "node:fs/promises";
 import { CODE, GOOD_KEY, expect, test } from "./app";
 
@@ -199,6 +200,45 @@ test("a model is chosen from the key's own list", async ({ app }) => {
   await expect(page.getByLabel("Model name")).toHaveValue("gemini-demo");
   await app.button("Scan model").click();
   await expect(app.button("Open test pages")).toBeVisible();
+});
+
+test("any provider: a cURL example tests a key, and private addresses are refused", async ({
+  app,
+}) => {
+  const { page } = app;
+  const curl = (host: string) =>
+    `curl https://${host}/v1/chat -H "Authorization: Bearer $KEY" -d '{"model":"m","prompt":"Hi"}'`;
+  await app.start();
+  await page.getByLabel("Provider").selectOption("any");
+  await page.getByLabel("API key").fill("sk-anything");
+  await page.getByLabel("cURL example").fill(curl("localhost"));
+  await app.button("Test key").click(); // The real server answers this one.
+  await expect(page.getByText("Only public https addresses can be tested.")).toBeVisible();
+  // The server reaches only public sites, so a provider's reply is made up here.
+  await page.route("**/api/v1/test/any", (route) =>
+    route.fulfill({
+      json: {
+        verdict: "works",
+        message: "The provider accepted this key and answered.",
+        status: 200,
+        text: "Hello from anywhere.",
+        media_base64: null,
+        mime_type: null,
+        links: ["https://files.example.com/a.png"],
+        elapsed_ms: 800,
+        calls: [
+          { method: "POST", url: "https://a", sent: "", status: 200, reply: "{}", elapsed_ms: 800 },
+        ],
+      },
+    }),
+  );
+  await page.getByLabel("cURL example").fill(curl("api.example.com"));
+  await app.button("Test key").click();
+  await expect(page.getByRole("heading", { name: "Key works" })).toBeVisible();
+  await expect(page.getByText("Hello from anywhere.")).toBeVisible();
+  await page.getByText("The provider's own reply").click();
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.map((rule) => rule.id)).toEqual([]);
 });
 
 test("a slow scan can be cancelled", async ({ app }) => {

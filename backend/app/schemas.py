@@ -1,6 +1,6 @@
 """Request and response shapes."""
 
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import (
     AfterValidator,
@@ -20,6 +20,10 @@ Status = Literal["supported", "not_supported", "needs_paid_plan", "not_verified"
 ImageType = Literal["image/png", "image/jpeg", "image/webp"]
 AudioType = Literal["audio/mpeg", "audio/wav", "audio/ogg", "audio/flac", "audio/mp4"]
 Voice = Literal["Kore", "Puck", "Zephyr", "Charon", "Fenrir", "Leda", "Orus", "Aoede"]
+Verdict = Literal["works", "refused", "no_quota", "unclear"]
+KEY_MARK = "KEYSCOPE_KEY_HERE"
+HeaderName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
+HeaderValue = Annotated[str, StringConstraints(max_length=1_000, pattern=r"^[ -~]*$")]
 ModelKind = Literal["text", "image", "speech", "other"]
 
 
@@ -61,6 +65,22 @@ class Strict(BaseModel):
 class KeyRequest(Strict):
     provider: ProviderName
     api_key: ApiKey
+
+
+class AnyRequest(Strict):
+    """One request in the format of any provider. KEY_MARK stands where the key goes."""
+
+    api_key: ApiKey
+    method: Literal["GET", "POST"]
+    url: Annotated[str, StringConstraints(min_length=1, max_length=2_000, pattern=r"^[!-~]+$")]
+    headers: dict[HeaderName, HeaderValue] = Field(max_length=20)
+    body: dict[str, Any] | None = None
+
+    @model_validator(mode="after")
+    def _has_a_place_for_the_key(self) -> Self:
+        if not any(KEY_MARK in text for text in (self.url, str(self.headers), str(self.body))):
+            raise ValueError("nothing shows where the key goes")
+        return self
 
 
 class ScanRequest(KeyRequest):
@@ -165,6 +185,18 @@ class ImageResponse(BaseModel):
 class AudioResponse(BaseModel):
     audio_base64: str
     mime_type: AudioType
+    elapsed_ms: int
+    calls: list[ProviderCall]
+
+
+class AnyResponse(BaseModel):
+    verdict: Verdict
+    message: str
+    status: int
+    text: str
+    media_base64: str | None
+    mime_type: ImageType | AudioType | None
+    links: list[str]
     elapsed_ms: int
     calls: list[ProviderCall]
 
