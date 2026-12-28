@@ -1,6 +1,6 @@
 # One image: the built website, served by the API.
 
-FROM node:22-slim AS site
+FROM node:26-slim AS site
 WORKDIR /site
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY frontend/package.json frontend/package-lock.json ./
