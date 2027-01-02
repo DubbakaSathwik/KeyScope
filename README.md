@@ -1,5 +1,7 @@
 # Keyscope
 
+![Keyscope home page](docs/images/home.jpg)
+
 Paste an AI API key and a model name, see what the model supports, then try it. Text answers can get a blind score from a judge model.
 
 Works with Gemini and NVIDIA keys: text, conversation, image analysis and image generation. Gemini keys can also test audio. Any other key can be checked with one of its provider's code examples: cURL, Shell, Python, TypeScript or JavaScript. Video, PDF and tool use are planned.
